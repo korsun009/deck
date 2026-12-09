@@ -4,7 +4,7 @@
 -->
 
 <template>
-	<div v-if="copiedCard">
+	<div v-if="card && copiedCard">
 		<TagSelector :card="card"
 			:labels="currentBoard.labels"
 			:disabled="!canEdit"
@@ -18,12 +18,15 @@
 			@select="assignUserToCard"
 			@remove="removeUserFromCard" />
 
-		<StartDateSelector v-if="!canSchedule" :card="card" />
+		<StartDateSelector v-if="!usePeriodPicker"
+			:card="card"
+			:can-edit="canEdit"
+			@input="updateStartDate" />
 
 		<DueDateSelector :card="card"
 			:can-edit="canEdit"
 			@input="updateCardDue">
-			<template v-if="canSchedule" #picker>
+			<template v-if="usePeriodPicker" #picker>
 				<CardPeriodPicker :key="card.id" :card="card" :save-dates="savePeriod" />
 			</template>
 		</DueDateSelector>
@@ -98,8 +101,9 @@ export default {
 	},
 	computed: {
 		...mapState(useBoardStore, ['currentBoard', 'canEdit', 'assignables']),
-		canSchedule() {
-			return this.canEdit && !this.card.done && !this.card.archived
+		usePeriodPicker() {
+			return useSettingsStore().configByKey('periodDatePicker') === true
+				&& this.canEdit && !this.card.done && !this.card.archived
 		},
 		cardDetailsInModal: {
 			get() {
@@ -127,6 +131,7 @@ export default {
 			assignCardToUserInStore: 'assignCardToUser',
 			removeUserFromCardInStore: 'removeUserFromCard',
 			updateCardDueInStore: 'updateCardDue',
+			updateCardStartDateInStore: 'updateCardStartDate',
 			updateCardDatesInStore: 'updateCardDates',
 			addLabelInStore: 'addLabel',
 			removeLabelInStore: 'removeLabel',
@@ -173,6 +178,13 @@ export default {
 			this.updateCardDueInStore({
 				...this.card,
 				duedate: val ? (new Date(val)).toISOString() : null,
+			})
+		},
+
+		updateStartDate(value) {
+			this.updateCardStartDateInStore({
+				...this.card,
+				startdate: value ? new Date(value).toISOString() : null,
 			})
 		},
 

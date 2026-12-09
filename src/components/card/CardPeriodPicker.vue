@@ -10,7 +10,10 @@
 		:aria-label="t('deck', 'Card dates')"
 		@update:shown="setShown">
 		<template #trigger>
-			<NcButton variant="tertiary" :disabled="saving" data-cy-card-period>
+			<NcButton variant="secondary" :disabled="saving" data-cy-card-period>
+				<template #icon>
+					<CalendarRangeOutline :size="20" decorative />
+				</template>
 				{{ triggerLabel }}
 			</NcButton>
 		</template>
@@ -29,14 +32,14 @@
 							class="period-icon"
 							:aria-label="t('deck', 'Previous month')"
 							@click="navigateMonth(-1)">
-							‹
+							<ChevronLeft :size="20" decorative />
 						</button>
 						<strong aria-live="polite">{{ monthTitle }}</strong>
 						<button type="button"
 							class="period-icon"
 							:aria-label="t('deck', 'Next month')"
 							@click="navigateMonth(1)">
-							›
+							<ChevronRight :size="20" decorative />
 						</button>
 					</div>
 					<div ref="calendar" class="calendar-days" @keydown="moveDay">
@@ -75,7 +78,7 @@
 						inputmode="numeric"
 						maxlength="5"
 						autocomplete="off"
-						placeholder="hh:mm"
+						:placeholder="t('deck', 'hh:mm')"
 						:aria-label="clockLabel(boundary)"
 						:disabled="!draft[boundary]"
 						:value="draft[boundary]?.time ?? ''"
@@ -118,6 +121,9 @@
 import { defineComponent } from 'vue'
 import { getCanonicalLocale, getFirstDay } from '@nextcloud/l10n'
 import { NcButton, NcPopover } from '@nextcloud/vue'
+import CalendarRangeOutline from 'vue-material-design-icons/CalendarRangeOutline.vue'
+import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
+import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
 import ClockOutline from 'vue-material-design-icons/ClockOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import { calendarDays, createPeriod, normalizeTime, periodUpdate, selectDay, shiftDay } from '../../helpers/cardPeriod.js'
@@ -125,7 +131,7 @@ import CardPeriodClock from './CardPeriodClock.vue'
 
 export default defineComponent({
 	name: 'CardPeriodPicker',
-	components: { CardPeriodClock, ClockOutline, Close, NcButton, NcPopover },
+	components: { CalendarRangeOutline, CardPeriodClock, ChevronLeft, ChevronRight, ClockOutline, Close, NcButton, NcPopover },
 	props: {
 		card: { type: Object, required: true },
 		saveDates: { type: Function, required: true },
@@ -309,6 +315,7 @@ export default defineComponent({
 .month-nav {
 	grid-template-columns: 32px minmax(0, 1fr) 32px;
 	text-align: center;
+	text-transform: capitalize;
 }
 
 .calendar-days {
@@ -355,6 +362,7 @@ export default defineComponent({
 	&--range {
 		border-radius: 0;
 		background: var(--color-primary-element-light);
+		color: var(--color-main-text);
 	}
 
 	&[aria-current='date'] {
@@ -404,6 +412,10 @@ export default defineComponent({
 	min-block-size: 32px;
 	margin: 0;
 	padding: 0 2px;
+	border: 1px solid var(--color-border-maxcontrast);
+	border-radius: var(--border-radius-element);
+	background: var(--color-main-background);
+	color: var(--color-main-text);
 	text-align: center;
 	font-variant-numeric: tabular-nums;
 }
@@ -424,6 +436,11 @@ export default defineComponent({
 	justify-content: space-between;
 	gap: 6px;
 	margin-block-start: 4px;
+}
+
+/* The arrow represents the reading direction in right-to-left languages. */
+:dir(rtl) .month-nav .period-icon {
+	transform: scaleX(-1);
 }
 
 .period-status {

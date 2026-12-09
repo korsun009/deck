@@ -4,7 +4,8 @@
 -->
 
 <template>
-	<NcContent app-name="deck" :class="{ 'nav-hidden': !navShown, 'sidebar-hidden': !sidebarRouterView }">
+	<router-view v-if="isCardEmbed" />
+	<NcContent v-else app-name="deck" :class="{ 'nav-hidden': !navShown, 'sidebar-hidden': !sidebarRouterView }">
 		<AppNavigation />
 		<NcAppContent :disable-swipe="true">
 			<router-view />
@@ -83,6 +84,9 @@ export default {
 		}
 	},
 	computed: {
+		isCardEmbed() {
+			return loadState('deck', 'cardEmbed', null) !== null
+		},
 		...mapState(useBoardStore, ['currentBoard']),
 		...mapState(useSettingsStore, ['navShown']),
 		// TODO: properly handle sidebar showing for route subview and board sidebar
@@ -100,6 +104,7 @@ export default {
 		},
 	},
 	created() {
+		if (this.isCardEmbed) return
 		const initialState = loadState('deck', 'initialBoards', null)
 		if (initialState !== null) {
 			useBoardStore().loadBoards()
@@ -107,6 +112,7 @@ export default {
 		useSettingsStore().loadSharees()
 	},
 	mounted() {
+		if (this.isCardEmbed) return
 		// Redirect to cleaner URL (without /index.php) if RewriteBase is enabled
 		if (this.$route.path.startsWith('/index.php')) {
 			window.location.href = this.$route.fullPath.replace('/index.php', '')

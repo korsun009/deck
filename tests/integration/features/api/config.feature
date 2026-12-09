@@ -55,6 +55,18 @@ Feature: OCS API - Config
     When sending "GET" to the OCS API endpoint "/config"
     Then the response value "ocs.data.stackAddCardAtTop" should be "false"
 
+  Scenario: The unified card date picker is an opt-in preference
+    When sending "GET" to the OCS API endpoint "/config"
+    Then the response value "ocs.data.periodDatePicker" should be "false"
+    When sending "POST" to the OCS API endpoint "/config/periodDatePicker" with body:
+      | value | true |
+    Then the response should have a status code "200"
+    When sending "GET" to the OCS API endpoint "/config"
+    Then the response value "ocs.data.periodDatePicker" should be "true"
+    Given acting as user "user1"
+    When sending "GET" to the OCS API endpoint "/config"
+    Then the response value "ocs.data.periodDatePicker" should be "false"
+
   Scenario: POST /api/v1.0/config/{key} - Set a board config value
     Given sending "POST" to the API endpoint "/boards" with body:
       | title | Config board |

@@ -107,7 +107,7 @@ const capabilities = getCapabilities()
 
 const router = useRouter()
 
-const { id, tabId, tabQuery } = defineProps({
+const { id, tabId, tabQuery, embedded } = defineProps({
 	id: {
 		type: Number,
 		required: true,
@@ -121,6 +121,10 @@ const { id, tabId, tabQuery } = defineProps({
 		type: String,
 		required: false,
 		default: null,
+	},
+	embedded: {
+		type: Boolean,
+		default: false,
 	},
 })
 
@@ -242,7 +246,7 @@ function closeSidebar() {
 		showWarning(t('deck', 'Cannot close unsaved card!'))
 		return
 	}
-	if (router) {
+	if (!embedded && router) {
 		router.push({ name: 'board' })
 	}
 	emit('close')

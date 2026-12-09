@@ -24,6 +24,9 @@
 					:label="t('deck', 'Show card ID badge')" />
 				<NcFormBoxSwitch v-model="configCalendar"
 					:label="t('deck', 'Show boards in calendar/tasks')" />
+				<NcFormBoxSwitch v-model="periodDatePicker"
+					data-cy="setting:period-date-picker"
+					:label="t('deck', 'Use a single picker for start and due dates')" />
 			</NcFormBox>
 		</NcAppSettingsSection>
 
@@ -158,6 +161,14 @@ export default {
 			},
 			set(newValue) {
 				useSettingsStore().setConfig({ calendar: newValue })
+			},
+		},
+		periodDatePicker: {
+			get() {
+				return useSettingsStore().configByKey('periodDatePicker') === true
+			},
+			set(value) {
+				useSettingsStore().setConfig({ periodDatePicker: value })
 			},
 		},
 	},

@@ -51,6 +51,7 @@ class ConfigService {
 
 		$data = [
 			'calendar' => $this->isCalendarEnabled(),
+			'periodDatePicker' => $this->get('periodDatePicker'),
 			'cardDetailsInModal' => $this->isCardDetailsInModal(),
 			'cardIdBadge' => $this->isCardIdBadgeEnabled(),
 			'stackAddCardAtTop' => $this->isStackAddCardAtTopEnabled()
@@ -91,6 +92,9 @@ class ConfigService {
 					return false;
 				}
 				return (bool)$this->config->getUserValue($this->getUserId(), Application::APP_ID, 'cardIdBadge', false);
+			case 'periodDatePicker':
+				return $this->getUserId() !== null
+					&& $this->config->getUserValue($this->getUserId(), Application::APP_ID, 'periodDatePicker', '0') === '1';
 		}
 		return false;
 	}
@@ -193,6 +197,14 @@ class ConfigService {
 				break;
 			case 'stackAddCardAtTop':
 				$this->config->setUserValue($userId, Application::APP_ID, 'stackAddCardAtTop', (string)$value);
+				$result = $value;
+				break;
+			case 'periodDatePicker':
+				$value = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+				if ($value === null) {
+					throw new BadRequestException('Expected a boolean');
+				}
+				$this->config->setUserValue($userId, Application::APP_ID, 'periodDatePicker', $value ? '1' : '0');
 				$result = $value;
 				break;
 			case 'board':

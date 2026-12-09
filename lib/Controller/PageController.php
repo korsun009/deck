@@ -9,6 +9,7 @@ namespace OCA\Deck\Controller;
 
 use OCA\Deck\Db\Acl;
 use OCA\Deck\Db\CardMapper;
+use OCA\Deck\NoPermissionException;
 use OCA\Deck\Service\BoardService;
 use OCA\Deck\Service\CardService;
 use OCA\Deck\Service\ConfigService;
@@ -18,6 +19,8 @@ use OCA\Files\Event\LoadSidebar;
 use OCA\Text\Event\LoadEditor;
 use OCA\Viewer\Event\LoadViewer;
 use OCP\AppFramework\Controller;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
@@ -59,14 +62,7 @@ class PageController extends Controller {
 			$this->boardService->findAll(),
 		]);
 
-		$this->eventDispatcher->dispatchTyped(new LoadSidebar());
-		$this->eventDispatcher->dispatchTyped(new CollaborationResourcesEvent());
-		if (class_exists(LoadEditor::class)) {
-			$this->eventDispatcher->dispatchTyped(new LoadEditor());
-		}
-		if (class_exists(LoadViewer::class)) {
-			$this->eventDispatcher->dispatchTyped(new LoadViewer());
-		}
+		$this->loadCardAssets();
 
 		$response = new TemplateResponse('deck', 'main', [
 			'id-app-content' => '#app-content-vue',
@@ -81,6 +77,17 @@ class PageController extends Controller {
 		}
 
 		return $response;
+	}
+
+	private function loadCardAssets(): void {
+		$this->eventDispatcher->dispatchTyped(new LoadSidebar());
+		$this->eventDispatcher->dispatchTyped(new CollaborationResourcesEvent());
+		if (class_exists(LoadEditor::class)) {
+			$this->eventDispatcher->dispatchTyped(new LoadEditor());
+		}
+		if (class_exists(LoadViewer::class)) {
+			$this->eventDispatcher->dispatchTyped(new LoadViewer());
+		}
 	}
 
 	#[NoAdminRequired]
@@ -111,6 +118,38 @@ class PageController extends Controller {
 	#[NoCSRFRequired]
 	public function indexUpcoming(): TemplateResponse {
 		return $this->index();
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function embedCard(int $cardId): TemplateResponse {
+		$boardId = null;
+		try {
+			$this->permissionService->checkPermission($this->cardMapper, $cardId, Acl::PERMISSION_READ);
+			$card = $this->cardMapper->find($cardId, false);
+			if ((int)$card->getDeletedAt() === 0 && !$card->getArchived()) {
+				$boardId = $this->cardMapper->findBoardId($cardId);
+			}
+		} catch (NoPermissionException|DoesNotExistException) {
+			// Missing cards and inaccessible cards expose the same response.
+		}
+
+		$this->initialState->provideInitialState('cardEmbed', ['cardId' => $cardId, 'boardId' => $boardId]);
+		$this->initialState->provideInitialState('maxUploadSize', (int)\OCP\Util::uploadLimit());
+		$this->initialState->provideInitialState('config', $this->configService->getAll());
+		$this->loadCardAssets();
+
+		$response = new TemplateResponse(
+			'deck',
+			'main',
+			[],
+			TemplateResponse::RENDER_AS_BASE,
+			$boardId !== null ? Http::STATUS_OK : Http::STATUS_NOT_FOUND,
+		);
+		$csp = new ContentSecurityPolicy();
+		$csp->addAllowedFrameAncestorDomain("'self'");
+		$response->setContentSecurityPolicy($csp);
+		return $response;
 	}
 
 	#[NoAdminRequired]
