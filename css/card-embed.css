@@ -7,6 +7,7 @@ body#body-user {
 	--header-height: 0px;
 }
 
-#header {
-	display: none;
+body#body-user #header {
+	/* Nextcloud also styles the header through the loaded theme. */
+	display: none !important;
 }
