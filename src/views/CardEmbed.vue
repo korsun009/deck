@@ -16,6 +16,7 @@
 		<div v-else class="modal__card">
 			<CardSidebar :id="cardId" embedded @close="close" />
 			<CardMoveDialog />
+			<ArchiveRuleDialog />
 		</div>
 	</div>
 </template>
@@ -25,6 +26,7 @@ import { nextTick, onMounted, ref, watch } from 'vue'
 import { NcButton, NcLoadingIcon } from '@nextcloud/vue'
 import { loadState } from '@nextcloud/initial-state'
 import CardSidebar from '../components/card/CardSidebar.vue'
+import ArchiveRuleDialog from '../components/archive/ArchiveRuleDialog.vue'
 import CardMoveDialog from '../CardMoveDialog.vue'
 import { useBoardStore } from '../stores/board.js'
 import { useCardStore } from '../stores/card.js'
