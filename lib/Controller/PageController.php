@@ -134,7 +134,26 @@ class PageController extends Controller {
 			// Missing cards and inaccessible cards expose the same response.
 		}
 
-		$this->initialState->provideInitialState('cardEmbed', ['cardId' => $cardId, 'boardId' => $boardId]);
+		return $this->renderCardEmbed(
+			['cardId' => $cardId, 'boardId' => $boardId],
+			$boardId !== null ? Http::STATUS_OK : Http::STATUS_NOT_FOUND,
+		);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function embedCreateCard(?string $startDate = null, ?string $dueDate = null, ?string $allDay = null): TemplateResponse {
+		return $this->renderCardEmbed([
+			'cardId' => null,
+			'boardId' => null,
+			'startdate' => $startDate,
+			'duedate' => $dueDate,
+			'allDay' => $allDay === '1',
+		]);
+	}
+
+	private function renderCardEmbed(array $state, int $status = Http::STATUS_OK): TemplateResponse {
+		$this->initialState->provideInitialState('cardEmbed', $state);
 		$this->initialState->provideInitialState('maxUploadSize', (int)\OCP\Util::uploadLimit());
 		$this->initialState->provideInitialState('canCreate', $this->permissionService->canCreate());
 		$this->initialState->provideInitialState('config', $this->configService->getAll());
@@ -145,7 +164,7 @@ class PageController extends Controller {
 			'main',
 			['cardEmbed' => true],
 			TemplateResponse::RENDER_AS_USER,
-			$boardId !== null ? Http::STATUS_OK : Http::STATUS_NOT_FOUND,
+			$status,
 		);
 		$csp = new ContentSecurityPolicy();
 		$csp->addAllowedFrameAncestorDomain("'self'");

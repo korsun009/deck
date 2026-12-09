@@ -4,9 +4,14 @@
 -->
 <template>
 	<NcLoadingIcon v-if="loading" />
-	<p v-else-if="!record" role="alert">
-		{{ t('deck', 'Could not load the automatic archive rule.') }}
-	</p>
+	<template v-else-if="!record">
+		<p role="alert">
+			{{ t('deck', 'Could not load the automatic archive rule.') }}
+		</p>
+		<NcButton @click="emit('cancel')">
+			{{ t('deck', 'Cancel') }}
+		</NcButton>
+	</template>
 	<form v-else class="archive-rule" @submit.prevent="save">
 		<p v-if="record.title" class="archive-rule__heading" dir="auto">
 			{{ record.title }}
@@ -21,7 +26,7 @@
 			<label>
 				{{ t('deck', 'Rule') }}
 				<select v-model="mode" :disabled="saving">
-					<option v-if="scope !== 'user'" value="inherit">{{ t('deck', 'Inherit rule') }}</option>
+					<option v-if="scope !== 'user'" value="inherit" disabled>{{ t('deck', 'Inherit rule') }}</option>
 					<option value="off">{{ t('deck', 'Off') }}</option>
 					<option value="after">{{ t('deck', 'Archive after completion') }}</option>
 				</select>
@@ -51,26 +56,43 @@
 		<p v-if="error" role="alert">
 			{{ t('deck', 'Could not save the automatic archive rule.') }}
 		</p>
-		<NcButton variant="primary" type="submit" :disabled="saving || !isDirty">
-			{{ t('deck', 'Save rule') }}
-		</NcButton>
+		<div class="archive-rule__actions">
+			<NcButton variant="primary" type="submit" :disabled="saving || !isDirty">
+				{{ t('deck', 'Save rule') }}
+			</NcButton>
+			<NcButton type="button" :disabled="saving" @click="emit('cancel')">
+				{{ t('deck', 'Cancel') }}
+			</NcButton>
+			<NcButton v-if="record.configured"
+				type="button"
+				variant="tertiary"
+				:disabled="saving"
+				data-cy="archive-delete-rule"
+				@click="remove">
+				<template #icon>
+					<DeleteIcon :size="20" decorative />
+				</template>
+				{{ t('deck', 'Delete rule') }}
+			</NcButton>
+		</div>
 	</form>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { translate as t } from '@nextcloud/l10n'
-import { showSuccess } from '@nextcloud/dialogs'
+import { showConfirmation, showError, showSuccess } from '@nextcloud/dialogs'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import { loadArchiveRule, saveArchiveRule } from '../../services/CompletedArchiveApi.js'
+import DeleteIcon from 'vue-material-design-icons/DeleteOutline.vue'
+import { deleteArchiveRule, loadArchiveRule, saveArchiveRule } from '../../services/CompletedArchiveApi.js'
 import { ruleLabel, scopeLabel } from './archiveLabels.js'
 
 const { scope, entityId } = defineProps({
 	scope: { type: String, required: true },
 	entityId: { type: Number, default: 0 },
 })
-const emit = defineEmits(['saved'])
+const emit = defineEmits(['saved', 'cancel'])
 
 const record = ref(null)
 const mode = ref('off')
@@ -122,6 +144,27 @@ async function save() {
 		saving.value = false
 	}
 }
+/** Delete the explicit rule so the higher-level rule can take effect. */
+async function remove() {
+	saving.value = true
+	try {
+		const confirmed = await showConfirmation({
+			name: t('deck', 'Delete rule'),
+			text: scope === 'user'
+				? t('deck', 'Your personal default will turn off. Any board, list, and card rules will remain active according to their settings.')
+				: t('deck', 'This item will inherit the rule from the next higher level.'),
+			labelConfirm: t('deck', 'Delete rule'),
+		})
+		if (!confirmed) return
+		await deleteArchiveRule(scope, entityId)
+		showSuccess(t('deck', 'Automatic archive rule deleted'))
+		emit('saved')
+	} catch {
+		showError(t('deck', 'Could not delete the automatic archive rule.'))
+	} finally {
+		saving.value = false
+	}
+}
 </script>
 
 <style scoped>
@@ -135,7 +178,8 @@ async function save() {
 	overflow-wrap: anywhere;
 }
 
-.archive-rule__fields {
+.archive-rule__fields,
+.archive-rule__actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px 16px;

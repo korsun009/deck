@@ -70,7 +70,7 @@ class CalendarObject implements ICalendarObject, IACL {
 	}
 
 	public function getETag() {
-		return '"' . md5($this->sourceItem->getLastModified()) . '"';
+		return '"' . md5($this->get()) . '"';
 	}
 
 	public function getSize() {

@@ -14,6 +14,7 @@ use OCA\Deck\Db\Board;
 use OCA\Deck\Db\BoardMapper;
 use OCA\Deck\Db\Card;
 use OCA\Deck\Db\CardMapper;
+use OCA\Deck\Db\Stack;
 use OCA\Deck\Db\StackMapper;
 use OCA\Deck\NoPermissionException;
 use OCP\BackgroundJob\IJobList;
@@ -27,6 +28,7 @@ class CompletedArchiveServiceTest extends TestCase {
 	private IUserConfig $config;
 	private BoardMapper $boards;
 	private CardMapper $cards;
+	private StackMapper $stacks;
 	private CardService $cardService;
 	private PermissionService $permissions;
 	private CompletedArchiveService $archive;
@@ -36,13 +38,14 @@ class CompletedArchiveServiceTest extends TestCase {
 		$this->config = $this->createMock(IUserConfig::class);
 		$this->boards = $this->createMock(BoardMapper::class);
 		$this->cards = $this->createMock(CardMapper::class);
+		$this->stacks = $this->createMock(StackMapper::class);
 		$this->cardService = $this->createMock(CardService::class);
 		$this->permissions = $this->createMock(PermissionService::class);
 		$this->archive = new CompletedArchiveService(
 			$this->config,
 			$this->createMock(IJobList::class),
 			$this->boards,
-			$this->createMock(StackMapper::class),
+			$this->stacks,
 			$this->cards,
 			$this->permissions,
 			$this->cardService,
@@ -114,6 +117,53 @@ class CompletedArchiveServiceTest extends TestCase {
 		$this->cardService->expects(self::once())->method('archiveCompleted')->with($eligible, 4, self::USER)->willReturn(true);
 
 		$this->archive->runForUser(self::USER, $now);
+	}
+
+	public function testListTargetsRequireEditPermissionOnTheBoard(): void {
+		$this->boards->method('find')->with(1)->willReturn($this->board(1));
+		$this->permissions->method('getPermissions')->with(1, self::USER)->willReturn([Acl::PERMISSION_EDIT => false]);
+		$this->stacks->expects(self::never())->method('findAll');
+
+		$this->expectException(NoPermissionException::class);
+		$this->archive->listTargets(self::USER, 'stack', 1);
+	}
+
+	public function testCardTargetsRequireEditPermissionAndReturnOnlyPickerFields(): void {
+		$stack = new Stack();
+		$stack->setId(22);
+		$stack->setBoardId(1);
+		$this->stacks->method('find')->with(22)->willReturn($stack);
+		$this->boards->method('find')->with(1)->willReturn($this->board(1));
+		$this->permissions->method('getPermissions')->with(1, self::USER)->willReturn([Acl::PERMISSION_EDIT => true]);
+		$this->cards->expects(self::once())->method('findArchiveRuleTargets')
+			->with(22, 'planned')->willReturn([['id' => 51, 'title' => 'Planned', 'archived' => true]]);
+
+		self::assertSame(
+			[['id' => 51, 'title' => 'Planned', 'archived' => true]],
+			$this->archive->listTargets(self::USER, 'card', 22, ' planned '),
+		);
+	}
+
+	public function testCardTargetsRejectADeletedList(): void {
+		$stack = new Stack();
+		$stack->setId(22);
+		$stack->setBoardId(1);
+		$stack->setDeletedAt(1700000000);
+		$this->stacks->method('find')->with(22)->willReturn($stack);
+		$this->boards->method('find')->with(1)->willReturn($this->board(1));
+		$this->cards->expects(self::never())->method('findArchiveRuleTargets');
+
+		$this->expectException(NoPermissionException::class);
+		$this->archive->listTargets(self::USER, 'card', 22);
+	}
+
+	public function testGlobalRuleCanBeDeletedWithoutChangingOverrides(): void {
+		$this->config->expects(self::once())->method('deleteUserConfig')->with(self::USER, 'deck', 'autoArchive:user:0');
+		$this->config->method('getKeys')->with(self::USER, 'deck')->willReturn([]);
+
+		$rule = $this->archive->deleteRule(self::USER, 'user', 0);
+		self::assertFalse($rule['configured']);
+		self::assertSame(['mode' => 'off', 'delayHours' => null], $rule['rule']);
 	}
 
 	private function board(int $id): Board {

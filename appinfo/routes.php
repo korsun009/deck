@@ -15,6 +15,7 @@ return [
 		['name' => 'page#indexCard', 'url' => '/board/{boardId}/card/{cardId}', 'verb' => 'GET'],
 
 		['name' => 'page#redirectToCard', 'url' => '/card/{cardId}', 'verb' => 'GET'],
+		['name' => 'page#embedCreateCard', 'url' => '/card/create/embed', 'verb' => 'GET'],
 		['name' => 'page#embedCard', 'url' => '/card/{cardId}/embed', 'verb' => 'GET'],
 
 		// boards
@@ -51,6 +52,7 @@ return [
 		['name' => 'card#deleted', 'url' => '/{boardId}/cards/deleted', 'verb' => 'GET'],
 		['name' => 'card#rename', 'url' => '/cards/{cardId}/rename', 'verb' => 'PUT'],
 		['name' => 'card#reorder', 'url' => '/cards/{cardId}/reorder', 'verb' => 'PUT'],
+		['name' => 'card#schedule', 'url' => '/cards/{cardId}/schedule', 'verb' => 'PUT'],
 		['name' => 'card#archive', 'url' => '/cards/{cardId}/archive', 'verb' => 'PUT'],
 		['name' => 'card#unarchive', 'url' => '/cards/{cardId}/unarchive', 'verb' => 'PUT'],
 		['name' => 'card#done', 'url' => '/cards/{cardId}/done', 'verb' => 'PUT'],
@@ -67,6 +69,8 @@ return [
 		['name' => 'completed_archive#rules', 'url' => '/archive/rules', 'verb' => 'GET'],
 		['name' => 'completed_archive#rule', 'url' => '/archive/rules/{scope}/{entityId}', 'verb' => 'GET'],
 		['name' => 'completed_archive#saveRule', 'url' => '/archive/rules/{scope}/{entityId}', 'verb' => 'PUT'],
+		['name' => 'completed_archive#deleteRule', 'url' => '/archive/rules/{scope}/{entityId}', 'verb' => 'DELETE'],
+		['name' => 'completed_archive#targets', 'url' => '/archive/targets/{scope}/{entityId}', 'verb' => 'GET'],
 
 		// attachments
 		['name' => 'attachment#getAll', 'url' => '/cards/{cardId}/attachments', 'verb' => 'GET'],

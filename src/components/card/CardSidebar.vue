@@ -6,11 +6,12 @@
 <template>
 	<NcAppSidebar v-if="boardStore.currentBoard && currentCard"
 		ref="cardSidebar"
-		v-model:name-editable="isEditingTitle"
+		:name-editable="canRename && isEditingTitle"
 		:active="tabId"
 		:name="displayTitle"
 		:subtitle="subtitleTooltip"
 		@update:name="(value) => titleEditing = value"
+		@update:name-editable="(value) => isEditingTitle = canRename && value"
 		@update:active="(value) => activeTabId = value"
 		@dismiss-editing="titleEditing = currentCard.title"
 		@submit-name="handleSubmitTitle"
@@ -31,7 +32,7 @@
 				{{ t('deck', 'Open in bigger view') }}
 			</NcActionButton>
 
-			<CardMenuEntries :card="currentCard" :hide-details-entry="true" />
+			<CardMenuEntries :card="currentCard" :hide-details-entry="true" @edit-title="isEditingTitle = canRename" />
 		</template>
 		<template #description>
 			<NcReferenceList v-if="currentCard.referenceData"
@@ -42,7 +43,7 @@
 		<NcAppSidebarTab id="details"
 			:order="0"
 			:name="t('deck', 'Details')">
-			<CardSidebarTabDetails :card="currentCard" />
+			<CardSidebarTabDetails :card="currentCard" :allow-completed-schedule="embedded" />
 			<template #icon>
 				<HomeIcon v-if="activeTabId === 'details'" :size="20" />
 				<HomeOutlineIcon v-else :size="20" />
@@ -142,6 +143,7 @@ const activeTabId = ref(tabId || 'details')
 const cardSidebar = useTemplateRef('cardSidebar')
 
 const currentCard = computed(() => cardStore.cardById(id))
+const canRename = computed(() => boardStore.canEdit && !boardStore.currentBoard?.archived && !currentCard.value?.archived)
 
 const cardOwnerDisplayName = computed(() => {
 	return currentCard.value.owner?.displayname ?? currentCard.value.owner?.uid ?? currentCard.value.owner ?? null
@@ -227,6 +229,7 @@ function focusHeader() {
  *
  */
 function handleSubmitTitle() {
+	if (!canRename.value) return
 	if (titleEditing.value.trim() === '') {
 		showError(t('deck', 'The title cannot be empty.'))
 		return

@@ -15,6 +15,7 @@ use OCA\Deck\Db\Acl;
 use OCA\Deck\Db\Board;
 use OCA\Deck\Db\BoardMapper;
 use OCA\Deck\Db\CardMapper;
+use OCA\Deck\Db\Stack;
 use OCA\Deck\Db\StackMapper;
 use OCA\Deck\NoPermissionException;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -112,7 +113,11 @@ class CompletedArchiveService {
 			];
 		}
 
-		return ['user' => $rules['user:0'] ?? ['mode' => 'off', 'delayHours' => null], 'overrides' => $overrides];
+		return [
+			'user' => $rules['user:0'] ?? ['mode' => 'off', 'delayHours' => null],
+			'hasUserRule' => isset($rules['user:0']),
+			'overrides' => $overrides,
+		];
 	}
 
 	public function getRule(string $userId, string $scope, int $id): array {
@@ -120,6 +125,7 @@ class CompletedArchiveService {
 		$rules = $this->readRules($userId);
 		return [
 			'title' => $target['title'],
+			'configured' => isset($rules[$scope . ':' . $id]),
 			'rule' => $rules[$scope . ':' . $id] ?? [
 				'mode' => $scope === 'user' ? 'off' : 'inherit',
 				'delayHours' => null,
@@ -142,6 +148,32 @@ class CompletedArchiveService {
 		}
 
 		return $this->getRule($userId, $scope, $id);
+	}
+
+	public function deleteRule(string $userId, string $scope, int $id): array {
+		$this->getTarget($userId, $scope, $id);
+		$this->config->deleteUserConfig($userId, 'deck', self::CONFIG_PREFIX . $scope . ':' . $id);
+		return $this->getRule($userId, $scope, $id);
+	}
+
+	/** @return list<array{id: int, title: string, archived?: bool}> */
+	public function listTargets(string $userId, string $scope, int $id, string $query = ''): array {
+		if ($scope === 'stack') {
+			$this->getTarget($userId, 'board', $id);
+			$stacks = $this->stacks->findAll($id);
+			usort($stacks, static fn (Stack $left, Stack $right): int => $left->getOrder() <=> $right->getOrder());
+			return array_map(static fn (Stack $stack): array => [
+				'id' => $stack->getId(),
+				'title' => $stack->getTitle(),
+			], $stacks);
+		}
+
+		if ($scope === 'card') {
+			$this->getTarget($userId, 'stack', $id);
+			return $this->cards->findArchiveRuleTargets($id, mb_substr(trim($query), 0, 255));
+		}
+
+		throw new BadRequestException('Invalid automatic archive target scope');
 	}
 
 	/** @return array<string, Rule> */

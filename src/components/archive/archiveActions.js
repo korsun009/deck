@@ -3,23 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { emit } from '@nextcloud/event-bus'
 import { showConfirmation, showError, showInfo, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
 import { archiveCompleted } from '../../services/CompletedArchiveApi.js'
 import { useCardStore } from '../../stores/card.js'
 import { useBoardStore } from '../../stores/board.js'
 import { useStackStore } from '../../stores/stack.js'
-
-/**
- * Open the editor in the app dialog, outside the menu that launched it.
- *
- * @param {string} scope Rule scope
- * @param {number} entityId Board, list, or card identifier
- */
-export function editArchiveRule(scope, entityId) {
-	emit('deck:auto-archive:edit', { scope, entityId })
-}
 
 /**
  * Confirm a manual archive and update the local cards after the write.

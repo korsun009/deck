@@ -77,6 +77,16 @@ class CompletedArchiveDatabaseTest extends \Test\TestCase {
 		self::assertFalse($this->cards->find($finished->getId(), false)->getArchived());
 	}
 
+	public function testRulePickerFindsArchivedCardsByTitleAndIdAndSkipsDeletedCards(): void {
+		$archived = $this->createCard(null, archived: true);
+		$deleted = $this->createCard(null, deleted: true);
+
+		$matches = $this->cards->findArchiveRuleTargets($this->stackId, 'candidate');
+		self::assertSame([['id' => $archived->getId(), 'title' => 'Archive candidate', 'archived' => true]], $matches);
+		self::assertSame($matches, $this->cards->findArchiveRuleTargets($this->stackId, '#' . $archived->getId()));
+		self::assertSame([], $this->cards->findArchiveRuleTargets($this->stackId, '#' . $deleted->getId()));
+	}
+
 	private function createCard(?\DateTime $done, bool $archived = false, bool $deleted = false): Card {
 		$card = new Card();
 		$card->setStackId($this->stackId);

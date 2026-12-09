@@ -24,6 +24,9 @@
 					:label="t('deck', 'Show card ID badge')" />
 				<NcFormBoxSwitch v-model="configCalendar"
 					:label="t('deck', 'Show boards in calendar/tasks')" />
+				<NcFormBoxSwitch v-model="calendarShowArchived"
+					:disabled="!configCalendar"
+					:label="t('deck', 'Show archived cards in Calendar')" />
 				<NcFormBoxSwitch v-model="periodDatePicker"
 					data-cy="setting:period-date-picker"
 					:label="t('deck', 'Use a single picker for start and due dates')" />
@@ -167,6 +170,14 @@ export default {
 			},
 			set(newValue) {
 				useSettingsStore().setConfig({ calendar: newValue })
+			},
+		},
+		calendarShowArchived: {
+			get() {
+				return useSettingsStore().configByKey('calendarShowArchived') === true
+			},
+			set(value) {
+				useSettingsStore().setConfig({ calendarShowArchived: value })
 			},
 		},
 		periodDatePicker: {

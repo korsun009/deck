@@ -139,23 +139,26 @@ class Card extends RelationalEntity {
 		$calendar = new VCalendar();
 		$event = $calendar->createComponent('VTODO');
 		$event->UID = 'deck-card-' . $this->getId();
+		$creationDate = new DateTime();
+		$creationDate->setTimestamp($this->createdAt);
+		$event->DTSTAMP = $creationDate;
 		if ($this->getDuedate()) {
-			$creationDate = new DateTime();
-			$creationDate->setTimestamp($this->createdAt);
-			$event->DTSTAMP = $creationDate;
 			$event->DUE = new DateTime($this->getDuedate()->format('c'), new DateTimeZone('UTC'));
+			$event->add('X-NEXTCLOUD-DECK-HAS-DUE', 'TRUE');
 		}
 		if ($this->getStartdate()) {
 			$event->DTSTART = new DateTime($this->getStartdate()->format('c'), new DateTimeZone('UTC'));
+			$event->add('X-NEXTCLOUD-DECK-HAS-START', 'TRUE');
+		}
+		if ($this->getArchived()) {
+			$event->add('X-NEXTCLOUD-DECK-ARCHIVED', 'TRUE');
 		}
 		$event->add('RELATED-TO', 'deck-stack-' . $this->getStackId());
 
 		// FIXME: For write support: CANCELLED / IN-PROCESS handling
-		if ($this->getDone() || $this->getArchived()) {
-			$date = new DateTime();
-			$date->setTimestamp($this->getLastModified());
+		if ($this->getDone()) {
 			$event->STATUS = 'COMPLETED';
-			$event->COMPLETED = $this->getDone() ? $this->getDone() : $this->getArchived();
+			$event->COMPLETED = $this->getDone();
 		} else {
 			$event->STATUS = 'NEEDS-ACTION';
 		}

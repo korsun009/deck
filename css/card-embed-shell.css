@@ -5,9 +5,27 @@
 
 body#body-user {
 	--header-height: 0px;
+	--body-container-margin: 0px;
+	margin: 0;
+	background: var(--color-main-background) !important;
 }
 
 body#body-user #header {
 	/* Hide the application header added by the authenticated layout. */
 	display: none !important;
+}
+
+body#body-user #content {
+	position: fixed;
+	inset: 0;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	min-inline-size: 0;
+	min-block-size: 0;
+	border-radius: 0;
+	overflow: hidden;
+	background: var(--color-main-background);
 }

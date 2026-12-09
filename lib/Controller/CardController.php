@@ -32,6 +32,11 @@ class CardController extends Controller {
 		return $this->cardService->find($cardId);
 	}
 
+	#[NoAdminRequired]
+	public function schedule(int $cardId, ?string $startDate, ?string $duedate): Card {
+		return $this->cardService->reschedule($cardId, $startDate, $duedate);
+	}
+
 	/**
 	 * @return Card[]
 	 */

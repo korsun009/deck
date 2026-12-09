@@ -45,6 +45,16 @@ class CompletedArchiveController extends Controller {
 		return $this->archive->setRule($this->requireUser(), $scope, $entityId, $mode, $delayHours);
 	}
 
+	#[NoAdminRequired]
+	public function deleteRule(string $scope, int $entityId): array {
+		return $this->archive->deleteRule($this->requireUser(), $scope, $entityId);
+	}
+
+	#[NoAdminRequired]
+	public function targets(string $scope, int $entityId, string $query = ''): array {
+		return $this->archive->listTargets($this->requireUser(), $scope, $entityId, $query);
+	}
+
 	private function requireUser(): string {
 		if ($this->userId === null) {
 			throw new NoPermissionException('Permission denied');

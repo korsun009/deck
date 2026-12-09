@@ -13,6 +13,7 @@ use OCA\Deck\Db\Board;
 use OCA\Deck\Db\BoardMapper;
 use OCA\Deck\Service\BoardService;
 use OCA\Deck\Service\CardService;
+use OCA\Deck\Service\ConfigService;
 use OCA\Deck\Service\PermissionService;
 use OCA\Deck\Service\StackService;
 use Sabre\DAV\Exception\NotFound;
@@ -33,6 +34,7 @@ class DeckCalendarBackend {
 	public function __construct(
 		BoardService $boardService, StackService $stackService, CardService $cardService, PermissionService $permissionService,
 		BoardMapper $boardMapper,
+		private ConfigService $configService,
 	) {
 		$this->boardService = $boardService;
 		$this->stackService = $stackService;
@@ -65,7 +67,7 @@ class DeckCalendarBackend {
 
 	public function getChildren(int $id): array {
 		return array_merge(
-			$this->cardService->findCalendarEntries($id),
+			$this->cardService->findCalendarEntries($id, $this->configService->get('calendarShowArchived')),
 			$this->stackService->findCalendarEntries($id)
 		);
 	}

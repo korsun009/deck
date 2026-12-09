@@ -175,6 +175,7 @@ export default {
 		},
 		hasBadges() {
 			return this.card.done
+				|| this.card.startdate
 				|| this.card.duedate
 				|| this.idBadge
 				|| this.card.commentsCount > 0

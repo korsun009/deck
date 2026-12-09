@@ -213,6 +213,36 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 		} while (count($batch) === 250);
 	}
 
+	/** @return list<array{id: int, title: string, archived: bool}> */
+	public function findArchiveRuleTargets(int $stackId, string $query): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id', 'title', 'archived')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('stack_id', $qb->createNamedParameter($stackId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->orderBy('archived')
+			->addOrderBy('title')
+			->addOrderBy('id')
+			->setMaxResults(50);
+		if ($query !== '') {
+			$matchesTitle = $qb->expr()->iLike('title', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($query) . '%'));
+			$exactId = filter_var(ltrim($query, '#'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+			if ($exactId !== false) {
+				$matchesTitle = $qb->expr()->orX(
+					$matchesTitle,
+					$qb->expr()->eq('id', $qb->createNamedParameter($exactId, IQueryBuilder::PARAM_INT)),
+				);
+			}
+			$qb->andWhere($matchesTitle);
+		}
+
+		return array_map(static fn (Card $card): array => [
+			'id' => $card->getId(),
+			'title' => $card->getTitle(),
+			'archived' => $card->getArchived(),
+		], $this->findEntities($qb));
+	}
+
 	public function archiveIfStillCompleted(Card $card, int $boardId): bool {
 		$done = $card->getDone();
 		if ($done === null || $card->getArchived() || $card->getDeletedAt() > 0) {
@@ -288,17 +318,20 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 	/**
 	 * @return Card[]
 	 */
-	public function findCalendarEntries(int $boardId, ?int $limit = null, $offset = 0): array {
+	public function findCalendarEntries(int $boardId, ?int $limit = null, $offset = 0, bool $includeArchived = false): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('c.*')
 			->from('deck_cards', 'c')
 			->join('c', 'deck_stacks', 's', 's.id = c.stack_id')
 			->where($qb->expr()->eq('s.board_id', $qb->createNamedParameter($boardId)))
-			->andWhere($qb->expr()->eq('c.archived', $qb->createNamedParameter(false, IQueryBuilder::PARAM_BOOL)))
 			->andWhere($qb->expr()->eq('c.deleted_at', $qb->createNamedParameter('0')))
+			->andWhere($qb->expr()->eq('s.deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
 			->orderBy('c.duedate')
 			->setMaxResults($limit)
 			->setFirstResult($offset);
+		if (!$includeArchived) {
+			$qb->andWhere($qb->expr()->eq('c.archived', $qb->createNamedParameter(false, IQueryBuilder::PARAM_BOOL)));
+		}
 		return $this->findEntities($qb);
 	}
 

@@ -52,3 +52,30 @@ export async function saveArchiveRule(scope, entityId, rule) {
 	const { data } = await axios.put(generateUrl('/apps/deck/archive/rules/{scope}/{entityId}', { scope, entityId }), rule)
 	return data
 }
+
+/**
+ * Remove an explicit rule so the parent applies again.
+ *
+ * @param {string} scope Rule scope
+ * @param {number} entityId Target identifier
+ */
+export async function deleteArchiveRule(scope, entityId) {
+	await axios.delete(generateUrl('/apps/deck/archive/rules/{scope}/{entityId}', { scope, entityId }))
+}
+
+/**
+ * Load available targets at the next level of the archive rule picker.
+ *
+ * @param {string} scope List or card scope
+ * @param {number} entityId Identifier of the containing board or list
+ * @param {string} query Optional card title or identifier search
+ * @param {AbortSignal} signal Lookup cancellation signal
+ * @return {Promise<object[]>} Accessible targets
+ */
+export async function loadArchiveTargets(scope, entityId, query, signal) {
+	const { data } = await axios.get(generateUrl('/apps/deck/archive/targets/{scope}/{entityId}', { scope, entityId }), {
+		params: { query },
+		signal,
+	})
+	return data
+}

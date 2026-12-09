@@ -24,6 +24,11 @@ const router = createRouter({
 	linkActiveClass: 'active',
 	routes: [
 		{
+			path: '/card/create/embed',
+			name: 'card.create.embed',
+			component: () => import('./views/CardEmbed.vue'),
+		},
+		{
 			path: '/card/:cardId/embed',
 			name: 'card.embed',
 			component: () => import('./views/CardEmbed.vue'),

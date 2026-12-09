@@ -172,14 +172,65 @@ class CardService {
 	/**
 	 * @return Card[]
 	 */
-	public function findCalendarEntries(int $boardId): array {
+	public function findCalendarEntries(int $boardId, bool $includeArchived = false): array {
 		try {
 			$this->permissionService->checkPermission($this->boardMapper, $boardId, Acl::PERMISSION_READ);
 		} catch (NoPermissionException $e) {
 			$this->logger->error('Unable to check permission for a previously obtained board ' . $boardId, ['exception' => $e]);
 			return [];
 		}
-		return $this->cardMapper->findCalendarEntries($boardId);
+		return $this->cardMapper->findCalendarEntries($boardId, includeArchived: $includeArchived);
+	}
+
+	public function reschedule(int $id, ?string $start, ?string $due): Card {
+		$this->permissionService->checkPermission($this->cardMapper, $id, Acl::PERMISSION_EDIT);
+		$card = $this->cardMapper->find($id);
+		if ($card->getArchived() || $card->getDeletedAt() || $this->boardService->isArchived($this->cardMapper, $id)) {
+			throw new StatusException('Operation not allowed on an archived or deleted card.');
+		}
+
+		$startDate = $this->parseScheduleDate($start);
+		$dueDate = $this->parseScheduleDate($due);
+		if ($startDate !== null && $dueDate !== null && $startDate > $dueDate) {
+			throw new BadRequestException('The due date must not be before the start date.');
+		}
+		$startChanged = $card->getStartdate()?->getTimestamp() !== $startDate?->getTimestamp();
+		$dueChanged = $card->getDuedate()?->getTimestamp() !== $dueDate?->getTimestamp();
+		if (!$startChanged && !$dueChanged) {
+			return $card;
+		}
+
+		$changes = new ChangeSet($card);
+		if ($startChanged) {
+			$card->setStartdate($startDate);
+		}
+		if ($dueChanged) {
+			$card->setDuedate($dueDate);
+		}
+		$this->cardMapper->update($card);
+		$changes->setAfter($card);
+		$this->activityManager->triggerUpdateEvents(ActivityManager::DECK_OBJECT_CARD, $changes, ActivityManager::SUBJECT_CARD_UPDATE);
+		$this->changeHelper->cardChanged($id);
+		$this->eventDispatcher->dispatchTyped(new CardUpdatedEvent($card, $changes->getBefore()));
+		return $card;
+	}
+
+	private function parseScheduleDate(?string $value): ?\DateTime {
+		if ($value === null) {
+			return null;
+		}
+		if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D', $value) !== 1) {
+			throw new BadRequestException('Expected an ISO 8601 date with a time zone.');
+		}
+		try {
+			$date = new \DateTime($value);
+		} catch (\Exception) {
+			throw new BadRequestException('Invalid schedule date.');
+		}
+		if (\DateTime::getLastErrors() !== false) {
+			throw new BadRequestException('Invalid schedule date.');
+		}
+		return $date;
 	}
 
 	/**

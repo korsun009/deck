@@ -6,7 +6,7 @@
 <template>
 	<div v-if="card" class="badges">
 		<div class="badge-left">
-			<DueDate v-if="card.duedate || card.done" :card="card" />
+			<DueDate v-if="card.startdate || card.duedate || card.done" :card="card" />
 
 			<div class="inline-badges">
 				<CardId v-if="idBadge" class="icon-badge" :card="card" />
@@ -20,14 +20,13 @@
 					<span>{{ card.commentsCount }}</span>
 				</div>
 
-				<div v-if="card.description && checkListCount > 0" class="icon-badge">
-					<CheckmarkIcon :size="16" :title="t('deck', 'Todo items')" />
-					<span>{{ checkListCheckedCount }}/{{ checkListCount }}</span>
-				</div>
-
-				<div v-else-if="card.description && card.description.trim() && checkListCount == 0" class="icon-badge">
-					<TextIcon :size="16" decorative />
-				</div>
+				<DescriptionPreview v-if="card.description?.trim()" class="icon-badge" :description="card.description">
+					<template v-if="checkListCount > 0">
+						<CheckmarkIcon :size="16" decorative />
+						<span :aria-label="t('deck', 'Todo items')">{{ checkListCheckedCount }}/{{ checkListCount }}</span>
+					</template>
+					<TextIcon v-else :size="16" decorative />
+				</DescriptionPreview>
 
 				<div v-if="card.attachmentCount > 0" class="icon-badge">
 					<AttachmentIcon :size="16" />
@@ -46,6 +45,7 @@
 <script>
 import NcAvatarList from './AvatarList.vue'
 import CardId from './badges/CardId.vue'
+import DescriptionPreview from './badges/DescriptionPreview.vue'
 import TextIcon from 'vue-material-design-icons/Text.vue'
 import AttachmentIcon from 'vue-material-design-icons/Paperclip.vue'
 import CheckmarkIcon from 'vue-material-design-icons/CheckboxMarked.vue'
@@ -58,6 +58,7 @@ export default {
 	name: 'CardBadges',
 	components: {
 		DueDate,
+		DescriptionPreview,
 		NcAvatarList,
 		TextIcon,
 		AttachmentIcon,

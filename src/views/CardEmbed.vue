@@ -13,10 +13,15 @@
 				{{ t('deck', 'Close') }}
 			</NcButton>
 		</div>
-		<div v-else class="modal__card">
-			<CardSidebar :id="cardId" embedded @close="close" />
+		<CardEmbedDraft v-else-if="activeCardId === null"
+			:startdate="startdate"
+			:duedate="duedate"
+			:all-day="allDay"
+			@created="openCreatedCard"
+			@close="close" />
+		<div v-else class="deck-card-embed__editor">
+			<CardSidebar :id="activeCardId" embedded @close="close" />
 			<CardMoveDialog />
-			<ArchiveRuleDialog />
 		</div>
 	</div>
 </template>
@@ -26,33 +31,53 @@ import { nextTick, onMounted, ref, watch } from 'vue'
 import { NcButton, NcLoadingIcon } from '@nextcloud/vue'
 import { loadState } from '@nextcloud/initial-state'
 import CardSidebar from '../components/card/CardSidebar.vue'
-import ArchiveRuleDialog from '../components/archive/ArchiveRuleDialog.vue'
+import CardEmbedDraft from '../components/card/CardEmbedDraft.vue'
 import CardMoveDialog from '../CardMoveDialog.vue'
 import { useBoardStore } from '../stores/board.js'
 import { useCardStore } from '../stores/card.js'
 import { useSettingsStore } from '../stores/settings.js'
 import { useStackStore } from '../stores/stack.js'
 
-const { cardId, boardId } = loadState('deck', 'cardEmbed', { cardId: 0, boardId: null })
+const { cardId, boardId, startdate, duedate, allDay } = loadState('deck', 'cardEmbed', { cardId: 0, boardId: null })
 const boards = useBoardStore()
 const cards = useCardStore()
 const settings = useSettingsStore()
 const loading = ref(true)
 const failed = ref(false)
+const activeCardId = ref(cardId)
+
+/**
+ * Send an event scoped to the original embed session, including new-card drafts.
+ * @param type
+ */
+function notifyParent(type) {
+	window.parent.postMessage({ type, cardId }, window.location.origin)
+}
 
 /** Report closure to the containing Calendar dialog. */
 function close() {
 	if (window.parent !== window) {
-		window.parent.postMessage({ type: 'deck:card-embed-close', cardId }, window.location.origin)
+		notifyParent('deck:card-embed-close')
 	} else {
 		window.history.back()
 	}
 }
 
+/**
+ * Replace the draft with the complete editor once the card has been saved.
+ * @param id
+ */
+function openCreatedCard(id) {
+	activeCardId.value = id
+	notifyParent('deck:card-embed-changed')
+}
+
 onMounted(async () => {
 	settings.setFullApp(false)
 	try {
-		if (boardId === null) {
+		if (cardId === null) {
+			await boards.loadBoards()
+		} else if (boardId === null) {
 			failed.value = true
 		} else {
 			await Promise.all([boards.loadBoardById(boardId), useStackStore().loadStacks(boardId), boards.loadBoards()])
@@ -65,28 +90,37 @@ onMounted(async () => {
 	}
 	await nextTick()
 	if (window.parent !== window) {
-		window.parent.postMessage({ type: 'deck:card-embed-ready', cardId }, window.location.origin)
+		notifyParent('deck:card-embed-ready')
 	}
 })
 
-watch(() => cards.cardById(cardId), (card, previous) => {
-	if (!card && previous && !loading.value) close()
+watch(() => cards.cardById(activeCardId.value), (card, previous) => {
+	if ((!card || card.archived || card.deletedAt) && previous && !loading.value) close()
 })
 </script>
 
 <style scoped lang="scss">
 .deck-card-embed {
-	block-size: 100dvh;
+	block-size: 100%;
+	overflow: hidden;
 	background: var(--color-main-background);
+}
 
-	.modal__card {
-		block-size: 100%;
-	}
+.deck-card-embed__editor {
+	block-size: 100%;
+	inline-size: 100%;
 
-	:deep(.modal__card .app-sidebar) {
+	:deep(.app-sidebar) {
+		position: relative !important;
+		inset: 0 !important;
 		box-sizing: border-box;
+		margin: 0;
+		border: 0;
+		border-radius: 0;
 		min-block-size: 0;
 		block-size: 100%;
+		inline-size: 100% !important;
+		max-inline-size: none !important;
 	}
 }
 

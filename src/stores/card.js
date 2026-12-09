@@ -403,6 +403,11 @@ export const useCardStore = defineStore('card', {
 			this.updateCardProperty({ property: 'duedate', card: updatedCard })
 			this.updateCardProperty({ property: 'startdate', card: updatedCard })
 		},
+		async rescheduleCard(card) {
+			const updatedCard = await apiClient.reschedule(card)
+			this.updateCardProperty({ property: 'duedate', card: updatedCard })
+			this.updateCardProperty({ property: 'startdate', card: updatedCard })
+		},
 		async updateCardColor(card) {
 			const stack = useStackStore().stackById(card.stackId)
 			const updatedCard = await apiClient.updateCard(card, stack.boardId)

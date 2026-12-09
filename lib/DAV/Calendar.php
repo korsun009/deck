@@ -11,6 +11,8 @@ use OCA\DAV\CalDAV\Integration\ExternalCalendar;
 use OCA\DAV\CalDAV\Plugin;
 use OCA\Deck\Db\Acl;
 use OCA\Deck\Db\Board;
+use OCA\Deck\Db\Card;
+use OCA\Deck\Db\Stack;
 use Sabre\CalDAV\CalendarQueryValidator;
 use Sabre\CalDAV\Xml\Property\SupportedCalendarComponentSet;
 use Sabre\DAV\Exception\Forbidden;
@@ -23,8 +25,8 @@ class Calendar extends ExternalCalendar {
 
 	/** @var string */
 	private $principalUri;
-	/** @var string[] */
-	private $children;
+	/** @var array<string, Card|Stack>|null */
+	private ?array $children = null;
 	/** @var DeckCalendarBackend */
 	private $backend;
 	/** @var Board */
@@ -100,55 +102,35 @@ class Calendar extends ExternalCalendar {
 	}
 
 	public function getChild($name) {
-		if ($this->childExists($name)) {
-			$card = array_values(array_filter(
-				$this->getBackendChildren(),
-				function ($card) use (&$name) {
-					return $card->getCalendarPrefix() . '-' . $card->getId() . '.ics' === $name;
-				}
-			));
-			if (count($card) > 0) {
-				return new CalendarObject($this, $name, $this->backend, $card[0]);
-			}
+		$item = $this->getBackendChildren()[$name] ?? null;
+		if ($item !== null) {
+			return new CalendarObject($this, $name, $this->backend, $item);
 		}
 		throw new NotFound('Node not found');
 	}
 
 	public function getChildren() {
-		$childNames = array_map(function ($card) {
-			return $card->getCalendarPrefix() . '-' . $card->getId() . '.ics';
-		}, $this->getBackendChildren());
-
 		$children = [];
-
-		foreach ($childNames as $name) {
-			$children[] = $this->getChild($name);
+		foreach ($this->getBackendChildren() as $name => $item) {
+			$children[] = new CalendarObject($this, $name, $this->backend, $item);
 		}
 
 		return $children;
 	}
 
 	private function getBackendChildren() {
-		if ($this->children) {
-			return $this->children;
-		}
-
-		if ($this->board) {
-			$this->children = $this->backend->getChildren($this->board->getId());
-		} else {
+		if ($this->children === null) {
 			$this->children = [];
+			foreach ($this->backend->getChildren($this->board->getId()) as $item) {
+				$this->children[$item->getCalendarPrefix() . '-' . $item->getId() . '.ics'] = $item;
+			}
 		}
 
 		return $this->children;
 	}
 
 	public function childExists($name) {
-		return count(array_filter(
-			$this->getBackendChildren(),
-			function ($card) use (&$name) {
-				return $card->getCalendarPrefix() . '-' . $card->getId() . '.ics' === $name;
-			}
-		)) > 0;
+		return isset($this->getBackendChildren()[$name]);
 	}
 
 	public function delete() {

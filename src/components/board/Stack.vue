@@ -51,20 +51,13 @@
 						value="">
 				</form>
 			</transition>
-			<NcActions v-if="!isArchived && (canManage || canConfigureArchive)" :force-menu="true">
+			<NcActions v-if="!isArchived && (canManage || (canConfigureArchive && !showArchived))" :force-menu="true">
 				<NcActionButton v-if="canConfigureArchive && !showArchived"
 					close-after-click
 					data-cy="archive-completed-stack"
 					@click="confirmArchiveCompleted('stack', stack.id, t('deck', 'Archive completed cards in this list'))">
 					<template #icon><ArchiveIcon :size="20" decorative /></template>
 					{{ t('deck', 'Archive completed cards in this list') }}
-				</NcActionButton>
-				<NcActionButton v-if="canConfigureArchive"
-					close-after-click
-					data-cy="configure-auto-archive-stack"
-					@click="editArchiveRule('stack', stack.id)">
-					<template #icon><ArchiveClockIcon :size="20" decorative /></template>
-					{{ t('deck', 'Automatic archive rule') }}
 				</NcActionButton>
 				<NcActionButton v-if="canManage && !showArchived" icon="icon-archive" @click="modalArchivAllCardsShow=true">
 					<template #icon>
@@ -156,8 +149,7 @@ import { showUndo } from '@nextcloud/dialogs'
 
 import CardItem from '../cards/CardItem.vue'
 import StackCardAdd from './StackCardAdd.vue'
-import ArchiveClockIcon from 'vue-material-design-icons/ArchiveClockOutline.vue'
-import { confirmArchiveCompleted, editArchiveRule } from '../archive/archiveActions.js'
+import { confirmArchiveCompleted } from '../archive/archiveActions.js'
 import { canArchiveOnBoard } from '../../services/CompletedArchiveApi.js'
 
 import '@nextcloud/dialogs/style.css'
@@ -174,7 +166,6 @@ export default {
 		NcActionButton,
 		CardItem,
 		StackCardAdd,
-		ArchiveClockIcon,
 		Container,
 		Draggable,
 		NcModal,
@@ -260,7 +251,6 @@ export default {
 
 	methods: {
 		confirmArchiveCompleted,
-		editArchiveRule,
 		...mapActions(useTrashbinStore, ['stackUndoDelete']),
 		...mapActions(useStackStore, ['setDoneStack', 'deleteStack', 'updateStack']),
 		...mapActions(useCardStore, {
