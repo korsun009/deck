@@ -95,14 +95,6 @@ export class CardApi {
 			})
 	}
 
-	async reschedule(card) {
-		const { data } = await axios.put(this.url(`/cards/${card.id}/schedule`), {
-			startDate: card.startdate,
-			duedate: card.duedate,
-		})
-		return data
-	}
-
 	reorderCard(card, boardId) {
 		return axios.put(this.ocsUrl(`/cards/${card.id}/reorder`), { ...card, boardId: boardId ?? null })
 			.then(

@@ -43,7 +43,7 @@
 		<NcAppSidebarTab id="details"
 			:order="0"
 			:name="t('deck', 'Details')">
-			<CardSidebarTabDetails :card="currentCard" :allow-completed-schedule="embedded" />
+			<CardSidebarTabDetails :card="currentCard" />
 			<template #icon>
 				<HomeIcon v-if="activeTabId === 'details'" :size="20" />
 				<HomeOutlineIcon v-else :size="20" />

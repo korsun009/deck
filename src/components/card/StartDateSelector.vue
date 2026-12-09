@@ -7,7 +7,7 @@
 		<template #icon>
 			<CalendarStart :size="20" />
 		</template>
-		<template v-if="(!card.done || allowCompletedSchedule) && !card.archived && canEdit">
+		<template v-if="!card.done && !card.archived && canEdit">
 			<NcDateTimePickerNative v-if="startdate"
 				id="card-startdate-picker"
 				v-model="startdate"
@@ -78,7 +78,6 @@ export default defineComponent({
 			type: Boolean,
 			default: false,
 		},
-		allowCompletedSchedule: Boolean,
 	},
 	emits: ['input'],
 	computed: {

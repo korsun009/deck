@@ -8,7 +8,7 @@
 			<Calendar v-if="!card.done" :size="20" />
 			<CalendarCheck v-else :size="20" />
 		</template>
-		<template v-if="canSchedule">
+		<template v-if="!card.done && !card.archived && canEdit">
 			<slot v-if="$slots.picker" name="picker" />
 			<NcDateTimePickerNative v-else-if="duedate"
 				id="card-duedate-picker"
@@ -59,8 +59,8 @@
 				{{ t('deck', 'Mark as done') }}
 			</NcButton>
 		</template>
-		<template v-if="card.done || !canSchedule">
-			<div v-if="!canSchedule" class="done-info">
+		<template v-else>
+			<div class="done-info">
 				<span v-if="card.done" class="done-info--done">
 					{{ formatReadableDate(card.done) }}
 				</span>
@@ -69,7 +69,7 @@
 					{{ formatReadableDate(duedate) }}
 				</span>
 			</div>
-			<div v-if="canEdit" class="due-actions" :class="{ 'completed-button': canSchedule }">
+			<div v-if="canEdit" class="due-actions">
 				<NcButton v-if="!card.archived"
 					variant="tertiary"
 					:name="t('deck', 'Not done')"
@@ -139,7 +139,6 @@ export default defineComponent({
 			type: Boolean,
 			default: false,
 		},
-		allowCompletedSchedule: Boolean,
 	},
 	emits: ['input'],
 	data() {
@@ -161,9 +160,6 @@ export default defineComponent({
 		}
 	},
 	computed: {
-		canSchedule() {
-			return this.canEdit && !this.card.archived && (!this.card.done || this.allowCompletedSchedule)
-		},
 		duedate: {
 			get() {
 				return this.card?.duedate ? new Date(this.card.duedate) : null

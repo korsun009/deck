@@ -185,8 +185,8 @@ class CardService {
 	public function reschedule(int $id, ?string $start, ?string $due): Card {
 		$this->permissionService->checkPermission($this->cardMapper, $id, Acl::PERMISSION_EDIT);
 		$card = $this->cardMapper->find($id);
-		if ($card->getArchived() || $card->getDeletedAt() || $this->boardService->isArchived($this->cardMapper, $id)) {
-			throw new StatusException('Operation not allowed on an archived or deleted card.');
+		if ($card->getDone() || $card->getArchived() || $card->getDeletedAt() || $this->boardService->isArchived($this->cardMapper, $id)) {
+			throw new BadRequestException('Only open cards on active boards can be rescheduled.');
 		}
 
 		$startDate = $this->parseScheduleDate($start);

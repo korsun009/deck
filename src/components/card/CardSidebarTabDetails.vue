@@ -22,12 +22,10 @@
 		<StartDateSelector v-if="!usePeriodPicker"
 			:card="card"
 			:can-edit="canEdit"
-			:allow-completed-schedule="allowCompletedSchedule"
 			@input="updateStartDate" />
 
 		<DueDateSelector :card="card"
 			:can-edit="canEdit"
-			:allow-completed-schedule="allowCompletedSchedule"
 			@input="updateCardDue">
 			<template v-if="usePeriodPicker" #picker>
 				<CardPeriodPicker :key="card.id" :card="card" :save-dates="savePeriod" />
@@ -93,7 +91,6 @@ export default {
 			type: Object,
 			default: null,
 		},
-		allowCompletedSchedule: Boolean,
 	},
 	data() {
 		return {
@@ -107,7 +104,7 @@ export default {
 		...mapState(useBoardStore, ['currentBoard', 'canEdit', 'canManage', 'assignables']),
 		usePeriodPicker() {
 			return useSettingsStore().configByKey('periodDatePicker') === true
-				&& this.canEdit && (!this.card.done || this.allowCompletedSchedule) && !this.card.archived
+				&& this.canEdit && !this.card.done && !this.card.archived
 		},
 		cardDetailsInModal: {
 			get() {
@@ -137,7 +134,6 @@ export default {
 			updateCardDueInStore: 'updateCardDue',
 			updateCardStartDateInStore: 'updateCardStartDate',
 			updateCardDatesInStore: 'updateCardDates',
-			rescheduleCardInStore: 'rescheduleCard',
 			addLabelInStore: 'addLabel',
 			removeLabelInStore: 'removeLabel',
 			assignDependentCardInStore: 'assignDependentCard',
@@ -180,24 +176,21 @@ export default {
 		},
 
 		updateCardDue(val) {
-			const card = {
+			this.updateCardDueInStore({
 				...this.card,
 				duedate: val ? (new Date(val)).toISOString() : null,
-			}
-			return this.allowCompletedSchedule ? this.rescheduleCardInStore(card) : this.updateCardDueInStore(card)
+			})
 		},
 
 		updateStartDate(value) {
-			const card = {
+			this.updateCardStartDateInStore({
 				...this.card,
 				startdate: value ? new Date(value).toISOString() : null,
-			}
-			return this.allowCompletedSchedule ? this.rescheduleCardInStore(card) : this.updateCardStartDateInStore(card)
+			})
 		},
 
 		savePeriod(dates) {
-			const card = { ...this.card, ...dates }
-			return this.allowCompletedSchedule ? this.rescheduleCardInStore(card) : this.updateCardDatesInStore(card)
+			return this.updateCardDatesInStore({ ...this.card, ...dates })
 		},
 
 		addLabelToCard(newLabel) {
