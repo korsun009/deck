@@ -54,6 +54,8 @@ describe('card period', () => {
 			startdate: new Date(2026, 11, 9, 0, 0).toISOString(),
 			duedate: new Date(2026, 11, 9, 23, 59).toISOString(),
 		})
+		expect(createPeriod(result)).toEqual({ start: boundary(day), end: boundary(day) })
+		expect(periodUpdate(createPeriod(result), result)).toBeNull()
 	})
 
 	it('preserves the full stored timestamp of a boundary that was left alone', () => {
@@ -66,6 +68,16 @@ describe('card period', () => {
 		})
 		expect(periodUpdate(draft, card)).toBeNull()
 		expect(periodUpdate({ start: null, end: null }, card)).toEqual({ startdate: null, duedate: null })
+	})
+
+	it('clears only time while keeping both selected dates', () => {
+		const startdate = new Date(2026, 11, 9, 8, 30).toISOString()
+		const duedate = new Date(2026, 11, 10, 13, 45).toISOString()
+		const card = { startdate, duedate }
+		const draft = createPeriod(card)
+		const updated = periodUpdate({ ...draft, start: { ...draft.start, time: '' } }, card)
+		expect(updated).toEqual({ startdate: new Date(2026, 11, 9, 0, 0).toISOString(), duedate })
+		expect(createPeriod(updated)).toEqual({ start: boundary(day), end: boundary(nextDay, '13:45') })
 	})
 
 	it('rejects invalid time and reversed ranges', () => {

@@ -4,6 +4,7 @@
  */
 import { createApp, defineAsyncComponent, h } from 'vue'
 import { translate, translatePlural } from '@nextcloud/l10n'
+import { createPinia } from 'pinia'
 
 const buildSelector = (selector, propsData = {}) => {
 	return new Promise((resolve, reject) => {
@@ -48,6 +49,7 @@ const buildSelector = (selector, propsData = {}) => {
 				})
 			},
 		})
+		app.use(createPinia())
 		// Unlike Vue 2, where these were set once on Vue.prototype, every Vue 3
 		// app needs its own global properties and directives - the selectors are
 		// mounted as standalone apps and would otherwise fail to render.

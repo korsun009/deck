@@ -9,6 +9,8 @@ import { generateOcsUrl } from '@nextcloud/router'
 import { loadState } from '@nextcloud/initial-state'
 import { useBoardStore } from './board.js'
 
+const pendingConfigLoads = new WeakMap()
+
 export const useSettingsStore = defineStore('settings', {
 	state: () => ({
 		isFullApp: true,
@@ -54,6 +56,15 @@ export const useSettingsStore = defineStore('settings', {
 		},
 		setSharees(shareesUsersAndGroups) {
 			this.sharees = shareesUsersAndGroups
+		},
+		loadConfig() {
+			if (!pendingConfigLoads.has(this)) {
+				const request = axios.get(generateOcsUrl('/apps/deck/api/v1.0/config'))
+					.then(({ data }) => Object.assign(this.config, data.ocs.data))
+					.finally(() => pendingConfigLoads.delete(this))
+				pendingConfigLoads.set(this, request)
+			}
+			return pendingConfigLoads.get(this)
 		},
 		setConfigLocal({ key, value }) {
 			const [scope, id, configKey] = key.split(':', 3)

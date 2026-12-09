@@ -4,6 +4,8 @@
  */
 
 const pad = value => String(value).padStart(2, '0')
+const START_OF_DAY = '00:00'
+const END_OF_DAY = '23:59'
 
 /**
  * Normalize typed time to HH:MM.
@@ -22,17 +24,19 @@ export function normalizeTime(input) {
 
 /**
  * Convert a stored timestamp to the browser's local date and time.
- * @param timestamp
+ * @param {string|Date} timestamp stored timestamp
+ * @param {string} [dateOnlyTime] time representing a date without a time
  */
-function fromTimestamp(timestamp) {
+function fromTimestamp(timestamp, dateOnlyTime) {
 	if (!timestamp) return null
 
 	const value = new Date(timestamp)
 	if (Number.isNaN(value.getTime())) return null
 
+	const time = `${pad(value.getHours())}:${pad(value.getMinutes())}`
 	return {
 		date: `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`,
-		time: `${pad(value.getHours())}:${pad(value.getMinutes())}`,
+		time: time === dateOnlyTime && value.getSeconds() === 0 && value.getMilliseconds() === 0 ? '' : time,
 	}
 }
 
@@ -42,7 +46,7 @@ function fromTimestamp(timestamp) {
  * @param {object} card card dates
  */
 export function createPeriod(card) {
-	return { start: fromTimestamp(card.startdate), end: fromTimestamp(card.duedate) }
+	return { start: fromTimestamp(card.startdate, START_OF_DAY), end: fromTimestamp(card.duedate, END_OF_DAY) }
 }
 
 /**
@@ -79,16 +83,17 @@ export function selectDay(period, day, boundary) {
 function toTimestamp(boundary, original, fallbackTime) {
 	if (!boundary) return null
 
-	const time = boundary.time.trim() ? normalizeTime(boundary.time) : fallbackTime
-	if (!time) throw new RangeError('time')
+	const typed = boundary.time.trim()
+	const time = typed ? normalizeTime(typed) : ''
+	if (time === null) throw new RangeError('time')
 
-	const previous = fromTimestamp(original)
+	const previous = fromTimestamp(original, typed ? undefined : fallbackTime)
 	if (previous?.date === boundary.date && previous.time === time) return original
 
-	const value = new Date(`${boundary.date}T${time}:00`)
+	const value = new Date(`${boundary.date}T${time || fallbackTime}:00`)
 	// Browsers coerce a nonexistent local time (for example during a DST jump).
 	const local = fromTimestamp(value)
-	if (local?.date !== boundary.date || local.time !== time) throw new RangeError('time')
+	if (local?.date !== boundary.date || local.time !== (time || fallbackTime)) throw new RangeError('time')
 	return value.toISOString()
 }
 
@@ -100,8 +105,8 @@ function toTimestamp(boundary, original, fallbackTime) {
  */
 export function periodUpdate(period, card) {
 	const { start, end } = period
-	const startdate = toTimestamp(start, card.startdate, '00:00')
-	const duedate = toTimestamp(end, card.duedate, '23:59')
+	const startdate = toTimestamp(start, card.startdate, START_OF_DAY)
+	const duedate = toTimestamp(end, card.duedate, END_OF_DAY)
 	if (startdate === (card.startdate ?? null) && duedate === (card.duedate ?? null)) return null
 	if (startdate && duedate && new Date(startdate) > new Date(duedate)) throw new RangeError('range')
 	return { startdate, duedate }

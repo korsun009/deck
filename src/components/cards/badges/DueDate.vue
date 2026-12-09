@@ -35,6 +35,7 @@ import { useFormatRelativeTime } from '@nextcloud/vue'
 import { getCanonicalLocale, translate as t } from '@nextcloud/l10n'
 import { useSettingsStore } from '../../../stores/settings.js'
 import { cardSchedule, formatCardDuration } from '../../../helpers/cardSchedule.js'
+import { createPeriod } from '../../../helpers/cardPeriod.js'
 import { computed } from 'vue'
 
 const useScheduleClock = createSharedComposable(() => useNow({ interval: 15_000 }))
@@ -63,16 +64,23 @@ const icon = computed(() => {
 
 const locale = getCanonicalLocale()
 const dateTimeFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
 const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
+const period = computed(() => createPeriod(card ?? {}))
 const relativeDate = useFormatRelativeTime(computed(() => schedule.value.target ?? now.value))
-const startText = computed(() => schedule.value.start ? dateTimeFormat.format(schedule.value.start) : '')
+const startText = computed(() => {
+	return schedule.value.start
+		? (period.value.start?.time ? dateTimeFormat : dateFormat).format(schedule.value.start)
+		: ''
+})
 const endText = computed(() => {
 	const { start, due } = schedule.value
 	if (!due) return ''
+	if (!period.value.end?.time) return dateFormat.format(due)
 	return (start?.toDateString() === due.toDateString() ? timeFormat : dateTimeFormat).format(due)
 })
 const duration = computed(() => {
-	if (!hasRange.value) return ''
+	if (!period.value.start?.time || !period.value.end?.time) return ''
 	const { start, due } = schedule.value
 	const formatted = formatCardDuration(start, due, locale)
 	return formatted ? t('deck', 'Duration {duration}', { duration: formatted }) : ''
@@ -94,7 +102,7 @@ const tooltip = computed(() => {
 	if (boundary === 'done') return dateTimeFormat.format(target)
 	const dates = hasRange.value
 		? [startText.value, endText.value].join(' – ')
-		: [boundaryLabel.value, dateTimeFormat.format(target)].join(' ')
+		: [boundaryLabel.value, boundary === 'start' ? startText.value : endText.value].join(' ')
 	return [dates, duration.value, countdown.value].filter(Boolean).join(' · ')
 })
 </script>

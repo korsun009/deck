@@ -8,14 +8,13 @@
 			<h2>{{ t('deck', 'Create a new card') }}</h2>
 			<input ref="cardTitleInput"
 				v-model="card.title"
-				v-focus
 				type="text"
 				class="card-title"
 				:placeholder="t('deck', 'Card title')"
 				:disabled="loading">
 
-			<div class="row">
-				<div class="col selector-wrapper">
+			<div class="destination">
+				<div class="selector-wrapper">
 					<div class="selector-wrapper--icon">
 						<DeckIcon :size="20" />
 					</div>
@@ -41,7 +40,7 @@
 					</NcSelect>
 				</div>
 
-				<div class="col selector-wrapper">
+				<div class="selector-wrapper">
 					<div class="selector-wrapper--icon">
 						<FormatColumnsIcon :size="20" />
 					</div>
@@ -69,10 +68,19 @@
 				@select="onSelectUser"
 				@remove="onRemoveUser" />
 
+			<StartDateSelector v-if="!usePeriodPicker"
+				:card="card"
+				:can-edit="canEditDates"
+				@input="updateStartDate" />
+
 			<DueDateSelector :card="card"
-				:can-edit="!loading && !!selectedBoard"
-				@change="updateCardDue"
-				@input="updateCardDue" />
+				:can-edit="canEditDates"
+				@input="updateCardDue"
+				@apply-date-shortcut="savePeriod">
+				<template v-if="usePeriodPicker" #picker>
+					<CardPeriodPicker :card="card" :save-dates="savePeriod" />
+				</template>
+			</DueDateSelector>
 
 			<Description :key="card.id"
 				:card="card"
@@ -132,12 +140,15 @@ import Color from '../mixins/color.js'
 import AssignmentSelector from '../components/card/AssignmentSelector.vue'
 import TagSelector from '../components/card/TagSelector.vue'
 import { BoardApi } from '../services/BoardApi.js'
+import CardPeriodPicker from '../components/card/CardPeriodPicker.vue'
 import DueDateSelector from '../components/card/DueDateSelector.vue'
+import StartDateSelector from '../components/card/StartDateSelector.vue'
 import Description from '../components/card/Description.vue'
 import CardPlusOutline from 'vue-material-design-icons/CardPlusOutline.vue'
 import FormatColumnsIcon from 'vue-material-design-icons/FormatColumns.vue'
 import DeckIcon from '../components/icons/DeckIcon.vue'
 import { showError } from '../helpers/errors.js'
+import { useSettingsStore } from '../stores/settings.js'
 
 const cardApi = new CardApi()
 const apiClient = new BoardApi()
@@ -149,7 +160,9 @@ export default {
 		FormatColumnsIcon,
 		CardPlusOutline,
 		Description,
+		CardPeriodPicker,
 		DueDateSelector,
+		StartDateSelector,
 		TagSelector,
 		AssignmentSelector,
 		NcButton,
@@ -184,6 +197,7 @@ export default {
 				description: '',
 				labels: [],
 				assignedUsers: [],
+				startdate: null,
 				duedate: null,
 			},
 			boards: [],
@@ -202,6 +216,12 @@ export default {
 		}
 	},
 	computed: {
+		canEditDates() {
+			return !this.loading && !!this.selectedBoard
+		},
+		usePeriodPicker() {
+			return useSettingsStore().configByKey('periodDatePicker') === true
+		},
 		isBoardAndStackChoosen() {
 			return !(this.selectedBoard === '' || this.selectedStack === '')
 		},
@@ -213,25 +233,29 @@ export default {
 			]
 		},
 	},
-	beforeMount() {
+	async beforeMount() {
 		this.card.title = this.title
 		this.card.description = this.description
-		this.fetchBoards()
-	},
-	mounted() {
-		this.$nextTick(() => {
-			this.$refs.cardTitleInput.focus()
-		})
+		const settings = useSettingsStore()
+		const loadSettings = settings.configByKey('periodDatePicker') === undefined
+			? settings.loadConfig().catch(error => console.error('Could not load Deck settings', error))
+			: null
+		try {
+			await Promise.all([this.fetchBoards(), loadSettings])
+		} catch (error) {
+			showError(error)
+		} finally {
+			this.loading = false
+			this.$nextTick(() => this.$refs.cardTitleInput?.focus())
+		}
 	},
 	methods: {
-		fetchBoards() {
-			axios.get(generateUrl('/apps/deck/boards')).then((response) => {
-				this.boards = response.data.filter((board) => {
-					return board?.permissions?.PERMISSION_EDIT && !board?.archived && !board?.deletedAt
-				})
-				this.loading = false
-				this.preSelectBoard()
+		async fetchBoards() {
+			const response = await axios.get(generateUrl('/apps/deck/boards'))
+			this.boards = response.data.filter((board) => {
+				return board?.permissions?.PERMISSION_EDIT && !board?.archived && !board?.deletedAt
 			})
+			this.preSelectBoard()
 		},
 		async fetchBoardDetails(board) {
 			try {
@@ -259,12 +283,13 @@ export default {
 					stackId: this.selectedStack.id,
 					title: this.card.title,
 					description: this.card.description,
+					startdate: this.card.startdate,
 					duedate: this.card.duedate,
 					labels: this.card.labels.map(label => label.id),
-					users: this.card.assignedUsers.map(user => {
+					users: this.card.assignedUsers.map(({ participant }) => {
 						return {
-							id: user.uid,
-							type: user.type,
+							id: participant.uid,
+							type: participant.type,
 						}
 					}),
 				})
@@ -290,10 +315,10 @@ export default {
 			this.card.labels = this.card.labels.filter(label => label.id !== removedLabel.id)
 		},
 		onSelectUser(user) {
-			this.card.assignedUsers.push(user)
+			this.card.assignedUsers.push({ participant: user })
 		},
 		onRemoveUser(removedUser) {
-			this.card.assignedUsers = this.card.assignedUsers.filter(user => user.uid !== removedUser.uid)
+			this.card.assignedUsers = this.card.assignedUsers.filter(({ participant }) => participant.uid !== removedUser.uid || participant.type !== removedUser.type)
 		},
 		async addLabelToBoardAndCard(name) {
 			const label = await apiClient.createLabel({
@@ -304,8 +329,15 @@ export default {
 			this.card.labels.push(label)
 			this.labels.push(label)
 		},
-		updateCardDue(newValue) {
-			this.card.duedate = newValue
+		updateCardDue(value) {
+			this.card.duedate = value?.toISOString() ?? null
+		},
+		updateStartDate(value) {
+			this.card.startdate = value?.toISOString() ?? null
+		},
+		savePeriod({ startdate, duedate }) {
+			this.card.startdate = startdate
+			this.card.duedate = duedate
 		},
 		descriptionChanged(newValue) {
 			this.card.description = newValue
@@ -347,9 +379,11 @@ export default {
 @use '../css/selector.scss';
 
 .modal-scroller {
-	overflow: scroll;
+	box-sizing: border-box;
+	overflow: auto;
 	max-height: calc(80vh - 40px);
-	width: calc(100% - 24px);
+	width: 100%;
+	min-width: 0;
 	padding: 12px;
 }
 
@@ -363,7 +397,9 @@ h2 {
 }
 
 .card-title {
+	box-sizing: border-box;
 	width: 100%;
+	min-width: 0;
 }
 
 .board-bullet {
@@ -377,15 +413,12 @@ h2 {
 
 .modal-buttons {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: flex-end;
 	position: sticky;
 	bottom: 0;
 	z-index: 10100;
 	gap: 12px;
-}
-
-.v-select {
-	min-width: auto !important;
 }
 
 .empty-content {
@@ -396,13 +429,18 @@ h2 {
 	}
 }
 
-.row {
-	display: flex;
-	gap: 12px;
+.destination {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+	column-gap: 12px;
+}
 
-	.col {
-		display: flex;
-		width: 50%;
-	}
+.modal-scroller :deep(.selector-wrapper--selector),
+.modal-scroller :deep(.selector-wrapper--content) {
+	min-width: 0;
+}
+
+.modal-scroller :deep(.selector-wrapper--content) {
+	flex-wrap: wrap;
 }
 </style>

@@ -16,9 +16,12 @@
 				:placeholder="t('deck', 'Set a due date')"
 				:hide-label="true"
 				type="datetime-local" />
-			<NcActions :menu-name="!duedate && !$slots.picker ? t('deck', 'Add due date') : t('deck', 'Due date shortcuts')"
+			<NcActions v-if="reminderOptions.length || duedate || !$slots.picker"
+				:menu-name="!duedate && !$slots.picker ? t('deck', 'Add due date') : t('deck', 'Date shortcuts')"
+				:disabled="applyingShortcut"
 				variant="tertiary"
-				data-cy-due-date-actions>
+				data-cy-due-date-actions
+				@open="shortcutReferenceDate = new Date()">
 				<template v-if="!duedate && !$slots.picker" #icon>
 					<Plus :size="20" />
 				</template>
@@ -29,7 +32,7 @@
 					@click="() => selectShortcut(shortcut)">
 					{{ shortcut.label }}
 				</NcActionButton>
-				<NcActionSeparator v-if="duedate || !$slots.picker" />
+				<NcActionSeparator v-if="reminderOptions.length && (duedate || !$slots.picker)" />
 
 				<NcActionButton v-if="!duedate && !$slots.picker"
 					close-after-click
@@ -49,7 +52,7 @@
 				</NcActionButton>
 			</NcActions>
 
-			<NcButton v-if="!card.done && canEdit"
+			<NcButton v-if="card.id && !card.done && canEdit"
 				variant="secondary"
 				class="completed-button"
 				@click="changeCardDoneStatus()">
@@ -100,7 +103,8 @@ import {
 	NcDateTimePickerNative,
 } from '@nextcloud/vue'
 import readableDate from '../../mixins/readableDate.js'
-import { getDayNamesMin, getFirstDay, getMonthNamesShort } from '@nextcloud/l10n'
+import { translate as t } from '@nextcloud/l10n'
+import { showError } from '@nextcloud/dialogs'
 import moment from '@nextcloud/moment'
 import ArchiveIcon from 'vue-material-design-icons/ArchiveOutline.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
@@ -110,6 +114,15 @@ import CheckIcon from 'vue-material-design-icons/Check.vue'
 import ClearIcon from 'vue-material-design-icons/Close.vue'
 import CardDetailEntry from './CardDetailEntry.vue'
 import { useCardStore } from '../../stores/card.js'
+import { useSettingsStore } from '../../stores/settings.js'
+import {
+	dateShortcutBoundary,
+	dateShortcutName,
+	dateShortcutsFor,
+	isDateShortcutAvailable,
+	isDefaultDateShortcut,
+	resolveDateShortcut,
+} from '../../helpers/dateShortcuts.js'
 
 export default defineComponent({
 	name: 'DueDateSelector',
@@ -139,24 +152,16 @@ export default defineComponent({
 			type: Boolean,
 			default: false,
 		},
+		saveShortcut: {
+			type: Function,
+			default: null,
+		},
 	},
-	emits: ['input'],
+	emits: ['input', 'applyDateShortcut'],
 	data() {
 		return {
-			lang: {
-				days: getDayNamesMin(),
-				months: getMonthNamesShort(),
-				formatLocale: {
-					firstDayOfWeek: getFirstDay() === 0 ? 7 : getFirstDay(),
-				},
-				placeholder: {
-					date: t('deck', 'Select Date'),
-				},
-			},
-			format: {
-				stringify: this.stringify,
-				parse: this.parse,
-			},
+			shortcutReferenceDate: new Date(),
+			applyingShortcut: false,
 		}
 	},
 	computed: {
@@ -173,46 +178,22 @@ export default defineComponent({
 		},
 
 		reminderOptions() {
-			const currentDateTime = moment()
-			// Same day 18:00 PM (or hidden)
-			const laterTodayTime = (currentDateTime.hour() < 18)
-				? moment().hour(18)
-				: null
-			// Tomorrow 08:00 AM
-			const tomorrowTime = moment().add(1, 'days').hour(8)
-			// Saturday 08:00 AM (or hidden)
-			const thisWeekendTime = (currentDateTime.day() !== 6 && currentDateTime.day() !== 0)
-				? moment().day(6).hour(8)
-				: null
-			// Next Monday 08:00 AM
-			const nextWeekTime = moment().add(1, 'weeks').day(1).hour(8)
-			return [
-				{
-					key: 'laterToday',
-					timestamp: this.getTimestamp(laterTodayTime),
-					label: t('deck', 'Later today – {timeLocale}', { timeLocale: laterTodayTime?.format('LT') }),
-					ariaLabel: t('deck', 'Set due date for later today'),
-				},
-				{
-					key: 'tomorrow',
-					timestamp: this.getTimestamp(tomorrowTime),
-					label: t('deck', 'Tomorrow – {timeLocale}', { timeLocale: tomorrowTime?.format('ddd LT') }),
-					ariaLabel: t('deck', 'Set due date for tomorrow'),
-				},
-				{
-					key: 'thisWeekend',
-					timestamp: this.getTimestamp(thisWeekendTime),
-					label: t('deck', 'This weekend – {timeLocale}', { timeLocale: thisWeekendTime?.format('ddd LT') }),
-					ariaLabel: t('deck', 'Set due date for this weekend'),
-				},
-				{
-					key: 'nextWeek',
-					timestamp: this.getTimestamp(nextWeekTime),
-					label: t('deck', 'Next week – {timeLocale}', { timeLocale: nextWeekTime?.format('ddd LT') }),
-					ariaLabel: t('deck', 'Set due date for next week'),
-				},
-			].filter(option => option.timestamp !== null)
+			const stored = useSettingsStore().configByKey('dateShortcuts')
+			const now = this.shortcutReferenceDate
+			return dateShortcutsFor(stored)
+				.filter(preset => isDateShortcutAvailable(preset, now))
+				.map(preset => ({
+					key: preset.id,
+					preset,
+					label: isDefaultDateShortcut(preset) ? this.defaultShortcutLabel(preset, now) : dateShortcutName(preset, t),
+				}))
 		},
+	},
+	mounted() {
+		const settings = useSettingsStore()
+		if (settings.configByKey('dateShortcuts') === undefined) {
+			settings.loadConfig().catch(error => console.error('Error while loading date shortcuts', error))
+		}
 	},
 	methods: {
 		...mapActions(useCardStore, {
@@ -232,13 +213,39 @@ export default defineComponent({
 		},
 		removeDue() {
 			this.duedate = null
+		},
+		async selectShortcut({ preset }) {
+			const now = new Date()
+			if (!isDateShortcutAvailable(preset, now)) return
 
+			this.applyingShortcut = true
+			try {
+				const dates = resolveDateShortcut(preset, this.card, now)
+				if (dates && this.saveShortcut) {
+					await this.saveShortcut(dates)
+				} else if (dates) {
+					this.$emit('applyDateShortcut', dates)
+				}
+			} catch {
+				showError(t('deck', 'Could not apply the date shortcut.'))
+			} finally {
+				this.applyingShortcut = false
+			}
 		},
-		selectShortcut(shortcut) {
-			this.duedate = shortcut.timestamp
-		},
-		getTimestamp(momentObject) {
-			return momentObject?.minute(0).second(0).millisecond(0).toDate() || null
+		defaultShortcutLabel(preset, now) {
+			const { date, time } = dateShortcutBoundary(preset.end, now)
+			const timestamp = moment(date + 'T' + time)
+			const timeLocale = timestamp.format('ddd LT')
+			switch (preset.id) {
+			case 'laterToday':
+				return t('deck', 'Later today – {timeLocale}', { timeLocale: timestamp.format('LT') })
+			case 'tomorrow':
+				return t('deck', 'Tomorrow – {timeLocale}', { timeLocale })
+			case 'thisWeekend':
+				return t('deck', 'This weekend – {timeLocale}', { timeLocale })
+			case 'nextWeek':
+				return t('deck', 'Next week – {timeLocale}', { timeLocale })
+			}
 		},
 		changeCardDoneStatus() {
 			this.changeCardDoneStatusInStore({ ...this.card, done: !this.card.done })

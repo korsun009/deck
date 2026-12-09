@@ -33,6 +33,10 @@
 			</NcFormBox>
 		</NcAppSettingsSection>
 
+		<NcAppSettingsSection id="date-shortcut-settings" :name="t('deck', 'Date shortcuts')">
+			<DateShortcutSettings v-if="open" />
+		</NcAppSettingsSection>
+
 		<NcAppSettingsSection id="auto-archive-settings" :name="t('deck', 'Automatic archive')">
 			<AutoArchiveSettings v-if="open" />
 		</NcAppSettingsSection>
@@ -94,12 +98,14 @@ import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 import { useSettingsStore } from '../stores/settings.js'
 import AutoArchiveSettings from './archive/AutoArchiveSettings.vue'
+import DateShortcutSettings from './DateShortcutSettings.vue'
 
 export default {
 	name: 'DeckAppSettings',
 	components: {
 		NcSelect,
 		AutoArchiveSettings,
+		DateShortcutSettings,
 		NcAppSettingsDialog,
 		NcAppSettingsSection,
 		NcAppSettingsShortcutsSection,

@@ -18,15 +18,19 @@
 			</NcButton>
 		</template>
 
-		<div v-if="draft" class="period-picker" @keydown.esc.stop.prevent="escape">
-			<div class="period-view">
+		<div v-if="draft"
+			ref="panel"
+			class="period-picker"
+			@keydown.esc.stop.prevent="escape">
+			<div class="period-view" @click.self="closeClock">
 				<CardPeriodClock v-if="clock"
 					:key="clock"
 					:label="clockLabel(clock)"
 					:time="draft[clock].time"
 					@back="closeClock"
+					@clear="clearTime"
 					@change="typeTime(clock, $event)" />
-				<template v-else>
+				<div class="period-calendar" :inert="!!clock">
 					<div class="month-nav">
 						<button type="button"
 							class="period-icon"
@@ -42,7 +46,10 @@
 							<ChevronRight :size="20" decorative />
 						</button>
 					</div>
-					<div ref="calendar" class="calendar-days" @keydown="moveDay">
+					<div ref="calendar"
+						class="calendar-days"
+						@keydown="moveDay"
+						@pointerleave="hoverDay = null">
 						<span v-for="(weekday, index) in weekdays"
 							:key="index"
 							class="weekday"
@@ -51,20 +58,26 @@
 							:key="day"
 							type="button"
 							class="calendar-day"
-							:class="{ 'calendar-day--other': !day.startsWith(month), 'calendar-day--range': inRange(day) }"
+							:class="{
+								'calendar-day--other': !day.startsWith(month),
+								'calendar-day--range': inRange(day, draft),
+								'calendar-day--preview': inRange(day, preview),
+								'calendar-day--preview-edge': day === preview?.start?.date || day === preview?.end?.date,
+							}"
 							:tabindex="focusedDay === day ? 0 : -1"
 							:data-day="day"
 							:aria-label="dateLabel(day)"
 							:aria-current="day === today ? 'date' : undefined"
 							:aria-pressed="day === draft.start?.date || day === draft.end?.date"
+							@pointerenter="hoverDay = day"
 							@click="chooseDay(day)">
 							{{ Number(day.slice(-2)) }}
 						</button>
 					</div>
-				</template>
+				</div>
 			</div>
 
-			<div ref="boundaries" class="period-boundaries">
+			<div ref="boundaries" class="period-boundaries" @click="handleBoundaryClick">
 				<div v-for="boundary in ['start', 'end']" :key="boundary" class="period-boundary">
 					<button type="button"
 						class="boundary-date"
@@ -75,6 +88,7 @@
 					</button>
 					<input type="text"
 						class="period-time"
+						dir="ltr"
 						inputmode="numeric"
 						maxlength="5"
 						autocomplete="off"
@@ -82,6 +96,9 @@
 						:aria-label="clockLabel(boundary)"
 						:disabled="!draft[boundary]"
 						:value="draft[boundary]?.time ?? ''"
+						@focus="$event.target.select()"
+						@pointerdown="timePointerX = $event.clientX"
+						@click="selectTimePart"
 						@input="typeTime(boundary, $event.target.value)"
 						@blur="formatTime(boundary)"
 						@keydown.enter.prevent="finish">
@@ -119,6 +136,7 @@
 
 <script>
 import { defineComponent } from 'vue'
+import { onClickOutside } from '@vueuse/core'
 import { getCanonicalLocale, getFirstDay } from '@nextcloud/l10n'
 import { NcButton, NcPopover } from '@nextcloud/vue'
 import CalendarRangeOutline from 'vue-material-design-icons/CalendarRangeOutline.vue'
@@ -147,6 +165,8 @@ export default defineComponent({
 			initialDates: null,
 			activeBoundary: null,
 			focusedDay: null,
+			hoverDay: null,
+			timePointerX: null,
 			month: null,
 			today: null,
 			error: '',
@@ -155,7 +175,7 @@ export default defineComponent({
 	computed: {
 		triggerLabel() {
 			const { start, end } = createPeriod(this.card)
-			const label = value => `${this.dateLabel(value.date, true)} ${value.time}`
+			const label = value => [this.dateLabel(value.date, true), value.time].filter(Boolean).join(' ')
 			if (start && end) return t('deck', '{start} – {end}', { start: label(start), end: label(end) })
 			if (start) return t('deck', 'Starts {date}', { date: label(start) })
 			if (end) return t('deck', 'Due {date}', { date: label(end) })
@@ -171,6 +191,21 @@ export default defineComponent({
 		days() {
 			return calendarDays(this.month, this.firstWeekday)
 		},
+		preview() {
+			const { start, end } = this.draft
+			if (!this.hoverDay || (!this.activeBoundary && Boolean(start) === Boolean(end))) return null
+			return selectDay(this.draft, this.hoverDay, this.activeBoundary)
+		},
+	},
+	mounted() {
+		this.stopOutsideClick = onClickOutside(() => this.$refs.panel, () => {
+			if (!this.shown || this.saving) return
+			if (this.clock) this.closeClock(false)
+			else this.shown = false
+		}, { ignore: [() => this.$el] })
+	},
+	beforeUnmount() {
+		this.stopOutsideClick()
 	},
 	methods: {
 		formatDate(day, options) {
@@ -191,14 +226,18 @@ export default defineComponent({
 				this.initialDates = { startdate, duedate }
 				this.draft = createPeriod(this.initialDates)
 				this.activeBoundary = null
+				this.hoverDay = null
 				this.clock = null
 				this.error = ''
 				this.focusedDay = this.draft.start?.date ?? this.draft.end?.date ?? this.today
 				this.month = this.focusedDay.slice(0, 7)
+			} else {
+				this.clock = null
 			}
 			this.shown = value
 		},
 		navigateMonth(offset) {
+			this.hoverDay = null
 			const day = new Date(`${this.month}-01T00:00:00Z`)
 			day.setUTCMonth(day.getUTCMonth() + offset)
 			this.focusedDay = day.toISOString().slice(0, 10)
@@ -212,6 +251,7 @@ export default defineComponent({
 
 			event.preventDefault()
 			this.focusedDay = shiftDay(day, offset)
+			this.hoverDay = this.focusedDay
 			if (!this.days.includes(this.focusedDay)) this.month = this.focusedDay.slice(0, 7)
 			this.focusCalendarDay()
 		},
@@ -221,15 +261,19 @@ export default defineComponent({
 		chooseDay(day) {
 			this.draft = selectDay(this.draft, day, this.activeBoundary)
 			this.activeBoundary = null
+			this.hoverDay = null
 			this.focusedDay = day
 			this.error = ''
 		},
-		inRange(day) {
-			return this.draft.start?.date < day && day < this.draft.end?.date
+		inRange(day, period) {
+			const start = period?.start?.date
+			const end = period?.end?.date
+			return !!start && !!end && ((start < day && day < end) || (end < day && day < start))
 		},
 		editBoundary(boundary) {
 			this.clock = null
 			this.activeBoundary = boundary
+			this.hoverDay = null
 			this.focusedDay = this.draft[boundary]?.date ?? this.focusedDay
 			this.month = this.focusedDay.slice(0, 7)
 			this.focusCalendarDay()
@@ -245,12 +289,36 @@ export default defineComponent({
 				return
 			}
 			this.clock = boundary
+			this.hoverDay = null
 			this.error = ''
 		},
-		closeClock() {
+		handleBoundaryClick(event) {
+			if (this.clock && !event.target.closest('[data-clock]')) this.closeClock(false)
+		},
+		closeClock(restoreFocus = true) {
 			const boundary = this.clock
 			this.clock = null
-			this.$refs.boundaries?.querySelector(`[data-clock="${boundary}"]`)?.focus()
+			if (restoreFocus && boundary) {
+				this.$refs.boundaries?.querySelector(`[data-clock="${boundary}"]`)?.focus()
+			}
+		},
+		clearTime() {
+			this.typeTime(this.clock, '')
+			this.closeClock()
+		},
+		selectTimePart(event) {
+			const input = event.currentTarget
+			if (event.detail !== 1 || event.shiftKey || Math.abs(event.clientX - this.timePointerX) > 4) return
+			const colon = input.value.indexOf(':')
+			if (colon < 0) {
+				input.select()
+				return
+			}
+			const bounds = input.getBoundingClientRect()
+			const offset = event.clientX - (bounds.left + bounds.width / 2)
+			if (Math.abs(offset) <= 4) input.select()
+			else if (offset < 0) input.setSelectionRange(0, colon)
+			else input.setSelectionRange(colon + 1, input.value.length)
 		},
 		typeTime(boundary, value) {
 			this.draft[boundary].time = value
@@ -288,6 +356,7 @@ export default defineComponent({
 					this.saving = false
 				}
 			}
+			this.clock = null
 			this.shown = false
 		},
 	},
@@ -298,11 +367,24 @@ export default defineComponent({
 .period-picker {
 	box-sizing: border-box;
 	inline-size: min(330px, calc(100vw - 32px));
+	max-block-size: calc(100dvh - 24px);
+	overflow-y: auto;
 	padding: 8px;
 }
 
 .period-view {
-	block-size: 246px;
+	display: grid;
+	grid-template-areas: 'picker';
+	align-items: start;
+
+	> * {
+		grid-area: picker;
+	}
+}
+
+.period-calendar[inert] {
+	visibility: hidden;
+	pointer-events: none;
 }
 
 .month-nav,
@@ -320,6 +402,7 @@ export default defineComponent({
 
 .calendar-days {
 	grid-template-columns: repeat(7, minmax(0, 1fr));
+	grid-auto-rows: 32px;
 	text-align: center;
 }
 
@@ -353,16 +436,23 @@ export default defineComponent({
 }
 
 .calendar-day {
+	block-size: 32px;
+	min-height: 0;
 	font-variant-numeric: tabular-nums;
 
 	&--other {
 		color: var(--color-text-maxcontrast);
 	}
 
-	&--range {
+	&--range,
+	&--preview {
 		border-radius: 0;
 		background: var(--color-primary-element-light);
 		color: var(--color-main-text);
+	}
+
+	&--preview-edge {
+		box-shadow: inset 0 0 0 1px var(--color-primary-element);
 	}
 
 	&[aria-current='date'] {
@@ -417,7 +507,13 @@ export default defineComponent({
 	background: var(--color-main-background);
 	color: var(--color-main-text);
 	text-align: center;
+	font-family: monospace;
 	font-variant-numeric: tabular-nums;
+
+	&::selection {
+		background: var(--color-primary-element);
+		color: var(--color-primary-element-text);
+	}
 }
 
 .period-icon {

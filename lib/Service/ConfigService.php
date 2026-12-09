@@ -53,6 +53,7 @@ class ConfigService {
 			'calendar' => $this->isCalendarEnabled(),
 			'calendarShowArchived' => $this->get('calendarShowArchived'),
 			'periodDatePicker' => $this->get('periodDatePicker'),
+			'dateShortcuts' => $this->get('dateShortcuts'),
 			'cardDetailsInModal' => $this->isCardDetailsInModal(),
 			'cardIdBadge' => $this->isCardIdBadgeEnabled(),
 			'stackAddCardAtTop' => $this->isStackAddCardAtTopEnabled()
@@ -65,7 +66,7 @@ class ConfigService {
 	}
 
 	/**
-	 * @return bool|array{id: string, displayname: string}[]
+	 * @return bool|array|null
 	 * @throws NoPermissionException
 	 */
 	public function get(string $key) {
@@ -93,6 +94,20 @@ class ConfigService {
 					return false;
 				}
 				return (bool)$this->config->getUserValue($this->getUserId(), Application::APP_ID, 'cardIdBadge', false);
+			case 'dateShortcuts':
+				$userId = $this->getUserId();
+				if ($userId === null) {
+					return null;
+				}
+				$stored = $this->config->getUserValue($userId, Application::APP_ID, $scope, '');
+				if ($stored === '') {
+					return null;
+				}
+				try {
+					return DateShortcutConfig::validate(json_decode($stored, true));
+				} catch (BadRequestException) {
+					return null;
+				}
 			case 'periodDatePicker':
 			case 'calendarShowArchived':
 				return $this->getUserId() !== null
@@ -200,6 +215,10 @@ class ConfigService {
 			case 'stackAddCardAtTop':
 				$this->config->setUserValue($userId, Application::APP_ID, 'stackAddCardAtTop', (string)$value);
 				$result = $value;
+				break;
+			case 'dateShortcuts':
+				$result = DateShortcutConfig::validate($value);
+				$this->config->setUserValue($userId, Application::APP_ID, $scope, json_encode($result, JSON_THROW_ON_ERROR));
 				break;
 			case 'periodDatePicker':
 			case 'calendarShowArchived':

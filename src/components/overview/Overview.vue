@@ -19,7 +19,7 @@
 					<h3 class="dashboard-column__header-title"
 						:title="columnProps.title"
 						:aria-label="columnProps.title">
-						{{ t('deck', columnProps.title) }}
+						{{ columnProps.title }}
 					</h3>
 				</div>
 				<div class="dashboard-column__list">
@@ -42,6 +42,7 @@
 </template>
 
 <script>
+import { translate as t } from '@nextcloud/l10n'
 import Controls from '../Controls.vue'
 import CardItem from '../cards/CardItem.vue'
 import GlobalSearchResults from '../search/GlobalSearchResults.vue'
@@ -56,27 +57,27 @@ const SUPPORTED_FILTERS = [
 
 const COLUMN_PROPS_LIST = [
 	{
-		title: 'Overdue',
+		title: t('deck', 'Overdue'),
 		filter: 'overdue',
 	},
 	{
-		title: 'Today',
+		title: t('deck', 'Today'),
 		filter: 'today',
 	},
 	{
-		title: 'Tomorrow',
+		title: t('deck', 'Tomorrow'),
 		filter: 'tomorrow',
 	},
 	{
-		title: 'Next 7 days',
+		title: t('deck', 'Next 7 days'),
 		filter: 'nextSevenDays',
 	},
 	{
-		title: 'Later',
+		title: t('deck', 'Later'),
 		filter: 'later',
 	},
 	{
-		title: 'No due',
+		title: t('deck', 'No due date'),
 		filter: 'nodue',
 		sort: false,
 	},

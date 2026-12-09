@@ -26,6 +26,7 @@
 
 		<DueDateSelector :card="card"
 			:can-edit="canEdit"
+			:save-shortcut="savePeriod"
 			@input="updateCardDue">
 			<template v-if="usePeriodPicker" #picker>
 				<CardPeriodPicker :key="card.id" :card="card" :save-dates="savePeriod" />

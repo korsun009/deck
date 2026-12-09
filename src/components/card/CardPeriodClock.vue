@@ -40,14 +40,22 @@
 				{{ value }}
 			</button>
 		</div>
-		<div v-if="selectMinutes" class="clock-units">
+		<div class="clock-units">
 			<button type="button"
+				class="clock-button clock-clear"
+				:disabled="!time"
+				@click="$emit('clear')">
+				{{ t('deck', 'Clear time') }}
+			</button>
+			<button v-if="selectMinutes"
+				type="button"
 				class="clock-button"
 				:disabled="minute === '00'"
 				@click="adjust(-1)">
 				{{ t('deck', '−1 min') }}
 			</button>
-			<button type="button"
+			<button v-if="selectMinutes"
+				type="button"
 				class="clock-button"
 				:disabled="minute === '59'"
 				@click="adjust(1)">
@@ -69,7 +77,7 @@ export default defineComponent({
 		label: { type: String, required: true },
 		time: { type: String, required: true },
 	},
-	emits: ['back', 'change'],
+	emits: ['back', 'change', 'clear'],
 	data: () => ({ selectMinutes: false }),
 	computed: {
 		normalizedTime() {
@@ -126,6 +134,10 @@ export default defineComponent({
 	display: grid;
 	grid-template-columns: repeat(6, minmax(0, 1fr));
 	gap: 4px;
+}
+
+.clock-clear {
+	margin-inline-end: auto;
 }
 
 .clock-button {
