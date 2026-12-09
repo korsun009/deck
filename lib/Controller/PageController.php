@@ -136,6 +136,7 @@ class PageController extends Controller {
 
 		$this->initialState->provideInitialState('cardEmbed', ['cardId' => $cardId, 'boardId' => $boardId]);
 		$this->initialState->provideInitialState('maxUploadSize', (int)\OCP\Util::uploadLimit());
+		$this->initialState->provideInitialState('canCreate', $this->permissionService->canCreate());
 		$this->initialState->provideInitialState('config', $this->configService->getAll());
 		$this->loadCardAssets();
 
