@@ -8,6 +8,6 @@ body#body-user {
 }
 
 body#body-user #header {
-	/* Nextcloud also styles the header through the loaded theme. */
+	/* Hide the application header added by the authenticated layout. */
 	display: none !important;
 }

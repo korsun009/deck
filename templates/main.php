@@ -6,6 +6,6 @@
  */
 
 if ($_['cardEmbed'] ?? false) {
-	style('deck', 'card-embed');
+	style('deck', 'card-embed-shell');
 }
 script('deck', 'deck-main');
