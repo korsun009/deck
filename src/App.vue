@@ -27,6 +27,7 @@
 		</div>
 		<KeyboardShortcuts />
 		<CardMoveDialog />
+		<ArchiveRuleDialog />
 	</NcContent>
 </template>
 
@@ -38,6 +39,7 @@ import { BoardApi } from './services/BoardApi.js'
 import { emit, subscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import CardMoveDialog from './CardMoveDialog.vue'
+import ArchiveRuleDialog from './components/archive/ArchiveRuleDialog.vue'
 import { useBoardStore } from './stores/board.js'
 import { useSettingsStore } from './stores/settings.js'
 import { mapState } from 'pinia'
@@ -47,6 +49,7 @@ export default {
 	name: 'App',
 	components: {
 		CardMoveDialog,
+		ArchiveRuleDialog,
 		AppNavigation,
 		NcModal,
 		NcContent,

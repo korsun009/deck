@@ -51,26 +51,40 @@
 						value="">
 				</form>
 			</transition>
-			<NcActions v-if="canManage && !isArchived" :force-menu="true">
-				<NcActionButton v-if="!showArchived" icon="icon-archive" @click="modalArchivAllCardsShow=true">
+			<NcActions v-if="!isArchived && (canManage || canConfigureArchive)" :force-menu="true">
+				<NcActionButton v-if="canConfigureArchive && !showArchived"
+					close-after-click
+					data-cy="archive-completed-stack"
+					@click="confirmArchiveCompleted('stack', stack.id, t('deck', 'Archive completed cards in this list'))">
+					<template #icon><ArchiveIcon :size="20" decorative /></template>
+					{{ t('deck', 'Archive completed cards in this list') }}
+				</NcActionButton>
+				<NcActionButton v-if="canConfigureArchive"
+					close-after-click
+					data-cy="configure-auto-archive-stack"
+					@click="editArchiveRule('stack', stack.id)">
+					<template #icon><ArchiveClockIcon :size="20" decorative /></template>
+					{{ t('deck', 'Automatic archive rule') }}
+				</NcActionButton>
+				<NcActionButton v-if="canManage && !showArchived" icon="icon-archive" @click="modalArchivAllCardsShow=true">
 					<template #icon>
 						<ArchiveIcon decorative />
 					</template>
 					{{ t('deck', 'Archive all cards') }}
 				</NcActionButton>
-				<NcActionButton v-if="showArchived" @click="modalArchivAllCardsShow=true">
+				<NcActionButton v-if="canManage && showArchived" @click="modalArchivAllCardsShow=true">
 					<template #icon>
 						<ArchiveIcon decorative />
 					</template>
 					{{ t('deck', 'Unarchive all cards') }}
 				</NcActionButton>
-				<NcActionButton close-after-click @click="toggleDoneColumn">
+				<NcActionButton v-if="canManage" close-after-click @click="toggleDoneColumn">
 					<template #icon>
 						<CheckCircleOutline decorative />
 					</template>
 					{{ isDoneColumn ? t('deck', 'Do not set cards as "done"') : t('deck', 'Set cards as "done"') }}
 				</NcActionButton>
-				<NcActionButton icon="icon-delete" @click="deleteStackShowUndo(stack)">
+				<NcActionButton v-if="canManage" icon="icon-delete" @click="deleteStackShowUndo(stack)">
 					{{ t('deck', 'Delete list') }}
 				</NcActionButton>
 			</NcActions>
@@ -142,6 +156,9 @@ import { showUndo } from '@nextcloud/dialogs'
 
 import CardItem from '../cards/CardItem.vue'
 import StackCardAdd from './StackCardAdd.vue'
+import ArchiveClockIcon from 'vue-material-design-icons/ArchiveClockOutline.vue'
+import { confirmArchiveCompleted, editArchiveRule } from '../archive/archiveActions.js'
+import { canArchiveOnBoard } from '../../services/CompletedArchiveApi.js'
 
 import '@nextcloud/dialogs/style.css'
 import { useTrashbinStore } from '../../stores/trashbin.js'
@@ -157,6 +174,7 @@ export default {
 		NcActionButton,
 		CardItem,
 		StackCardAdd,
+		ArchiveClockIcon,
 		Container,
 		Draggable,
 		NcModal,
@@ -204,6 +222,9 @@ export default {
 			'showCardCover',
 			'shortcutLock',
 		]),
+		canConfigureArchive() {
+			return canArchiveOnBoard(useBoardStore().currentBoard)
+		},
 		cardsByStack() {
 			return this.cardsByStackGetter(this.stack.id).filter((card) => {
 				if (this.showArchived) {
@@ -238,6 +259,8 @@ export default {
 	},
 
 	methods: {
+		confirmArchiveCompleted,
+		editArchiveRule,
 		...mapActions(useTrashbinStore, ['stackUndoDelete']),
 		...mapActions(useStackStore, ['setDoneStack', 'deleteStack', 'updateStack']),
 		...mapActions(useCardStore, {

@@ -579,13 +579,25 @@ class CardService {
 		$changes = new ChangeSet($card);
 		$card->setArchived(true);
 		$newCard = $this->cardMapper->update($card);
-		$this->notificationHelper->markDuedateAsRead($card);
-		$this->activityManager->triggerEvent(ActivityManager::DECK_OBJECT_CARD, $newCard, ActivityManager::SUBJECT_CARD_UPDATE_ARCHIVE);
-		$this->changeHelper->cardChanged($id, false);
-
-		$this->eventDispatcher->dispatchTyped(new CardUpdatedEvent($card, $changes->getBefore()));
+		$this->notifyCardArchived($newCard, $changes);
 
 		return $newCard;
+	}
+
+	public function archiveCompleted(Card $card, int $boardId, string $author): bool {
+		$changes = new ChangeSet($card);
+		if (!$this->cardMapper->archiveIfStillCompleted($card, $boardId)) {
+			return false;
+		}
+		$this->notifyCardArchived($card, $changes, $author);
+		return true;
+	}
+
+	private function notifyCardArchived(Card $card, ChangeSet $changes, ?string $author = null): void {
+		$this->changeHelper->cardChanged($card->getId(), false);
+		$this->notificationHelper->markDuedateAsRead($card);
+		$this->activityManager->triggerEvent(ActivityManager::DECK_OBJECT_CARD, $card, ActivityManager::SUBJECT_CARD_UPDATE_ARCHIVE, [], $author);
+		$this->eventDispatcher->dispatchTyped(new CardUpdatedEvent($card, $changes->getBefore()));
 	}
 
 	/**

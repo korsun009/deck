@@ -67,6 +67,20 @@
 						</template>
 						{{ t('deck', 'Archive board') }}
 					</NcActionButton>
+					<NcActionButton v-if="canConfigureArchive"
+						close-after-click
+						data-cy="archive-completed-board"
+						@click="confirmArchiveCompleted('board', board.id, t('deck', 'Archive completed cards on this board'))">
+						<template #icon><ArchiveIcon :size="20" decorative /></template>
+						{{ t('deck', 'Archive completed cards on this board') }}
+					</NcActionButton>
+					<NcActionButton v-if="canConfigureArchive"
+						close-after-click
+						data-cy="configure-auto-archive-board"
+						@click="editArchiveRule('board', board.id)">
+						<template #icon><ArchiveClockIcon :size="20" decorative /></template>
+						{{ t('deck', 'Automatic archive rule') }}
+					</NcActionButton>
 					<NcActionButton v-if="canManage && !board.archived"
 						:close-after-click="true"
 						@click="actionExport">
@@ -193,6 +207,9 @@
 </template>
 
 <script>
+import ArchiveClockIcon from 'vue-material-design-icons/ArchiveClockOutline.vue'
+import { confirmArchiveCompleted, editArchiveRule } from '../archive/archiveActions.js'
+import { canArchiveOnBoard } from '../../services/CompletedArchiveApi.js'
 import { NcAppNavigationIconBullet, NcAppNavigationItem, NcColorPicker, NcButton, NcTextField, NcActionButton, NcLoadingIcon } from '@nextcloud/vue'
 import { vOnClickOutside } from '@vueuse/components'
 import ArchiveIcon from 'vue-material-design-icons/ArchiveOutline.vue'
@@ -234,6 +251,7 @@ export default {
 		NcButton,
 		NcTextField,
 		NcActionButton,
+		ArchiveClockIcon,
 		NcLoadingIcon,
 		AccountIcon,
 		ArchiveIcon,
@@ -301,6 +319,9 @@ export default {
 				params: { id: this.board.id },
 			}
 		},
+		canConfigureArchive() {
+			return canArchiveOnBoard(this.board)
+		},
 		canManage() {
 			return this.board.permissions.PERMISSION_MANAGE
 		},
@@ -336,6 +357,8 @@ export default {
 		this.popupItem = this.$el
 	},
 	methods: {
+		confirmArchiveCompleted,
+		editArchiveRule,
 		...mapActions(useBoardStore, ['cloneBoard', 'archiveBoard', 'unarchiveBoard', 'removeBoard', 'updateBoard']),
 		toggleDefaultBoard() {
 			if (this.isDefaultBoard) {

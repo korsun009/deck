@@ -79,6 +79,16 @@
 					announcement: title is only the fallback description per HTML-AAM. -->
 				<span v-if="searchHint" id="deck-search-hint" class="hidden-visually">{{ searchHint }}</span>
 			</template>
+			<NcActions v-if="!board && canArchiveOnAnyBoard"
+				:aria-label="t('deck', 'Board actions')"
+				:force-menu="true">
+				<NcActionButton close-after-click
+					data-cy="archive-completed-user"
+					@click="confirmArchiveCompleted('user', 0, t('deck', 'Archive completed cards on all editable boards'))">
+					<template #icon><ArchiveIcon :size="20" decorative /></template>
+					{{ t('deck', 'Archive completed cards on all editable boards') }}
+				</NcActionButton>
+			</NcActions>
 			<div v-if="board" class="board-action-buttons">
 				<div class="board-action-buttons__filter">
 					<NcPopover :placement="'bottom-end'"
@@ -256,6 +266,13 @@
 						</template>
 						{{ showArchived ? t('deck', 'Hide archived cards') : t('deck', 'Show archived cards') }}
 					</NcActionButton>
+					<NcActionButton v-if="canArchiveOnAnyBoard"
+						close-after-click
+						data-cy="archive-completed-user"
+						@click="confirmArchiveCompleted('user', 0, t('deck', 'Archive completed cards on all editable boards'))">
+						<template #icon><ArchiveIcon :size="20" decorative /></template>
+						{{ t('deck', 'Archive completed cards on all editable boards') }}
+					</NcActionButton>
 					<NcActionButton v-if="compactMode"
 						@click="toggleCompactMode">
 						<template #icon>
@@ -301,6 +318,8 @@ import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { vOnClickOutside } from '@vueuse/components'
 import { NcActions, NcActionButton, NcActionSeparator, NcAvatar, NcButton, NcPopover, NcModal, NcTextField } from '@nextcloud/vue'
 import labelStyle from '../mixins/labelStyle.js'
+import { confirmArchiveCompleted } from './archive/archiveActions.js'
+import { canArchiveOnBoard } from '../services/CompletedArchiveApi.js'
 import ArchiveIcon from 'vue-material-design-icons/ArchiveOutline.vue'
 import ImageIcon from 'vue-material-design-icons/ImageMultipleOutline.vue'
 import FilterIcon from 'vue-material-design-icons/FilterOutline.vue'
@@ -407,6 +426,10 @@ export default {
 				name: 'board.details',
 			}
 		},
+		canArchiveOnAnyBoard() {
+			const { boards } = useBoardStore()
+			return Array.isArray(boards) && boards.some(canArchiveOnBoard)
+		},
 		isFilterActive() {
 			return this.filter.tags.length !== 0 || this.filter.users.length !== 0 || this.filter.due !== '' || this.filter.completed !== 'both'
 		},
@@ -450,6 +473,7 @@ export default {
 		this.setPageTitle('')
 	},
 	methods: {
+		confirmArchiveCompleted,
 		...mapActions(useBoardStore, { setViewMode: 'setViewMode', toggleShowArchived: 'toggleShowArchived', setFilterInStore: 'setFilterInStore' }),
 		...mapActions(useStackStore, ['createStack']),
 		...mapActions(useSettingsStore, {

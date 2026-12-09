@@ -30,6 +30,10 @@
 			</NcFormBox>
 		</NcAppSettingsSection>
 
+		<NcAppSettingsSection id="auto-archive-settings" :name="t('deck', 'Automatic archive')">
+			<AutoArchiveSettings v-if="open" />
+		</NcAppSettingsSection>
+
 		<NcAppSettingsSection v-if="isAdmin" id="admin-settings" :name="t('deck', 'Admin settings')">
 			<NcSelect v-model="groupLimit"
 				open-direction="bottom"
@@ -86,11 +90,13 @@ import '@nextcloud/password-confirmation/style.css' // Required for dialog style
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 import { useSettingsStore } from '../stores/settings.js'
+import AutoArchiveSettings from './archive/AutoArchiveSettings.vue'
 
 export default {
 	name: 'DeckAppSettings',
 	components: {
 		NcSelect,
+		AutoArchiveSettings,
 		NcAppSettingsDialog,
 		NcAppSettingsSection,
 		NcAppSettingsShortcutsSection,

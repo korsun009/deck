@@ -74,6 +74,13 @@
 			</template>
 			{{ card.archived ? t('deck', 'Unarchive card') : t('deck', 'Archive card') }}
 		</NcActionButton>
+		<NcActionButton v-if="canConfigureArchive"
+			close-after-click
+			data-cy="configure-auto-archive-card"
+			@click="editArchiveRule('card', card.id)">
+			<template #icon><ArchiveClockIcon :size="20" decorative /></template>
+			{{ t('deck', 'Automatic archive rule') }}
+		</NcActionButton>
 		<NcActionButton v-if="canEdit"
 			:close-after-click="true"
 			@click="deleteCard()">
@@ -86,6 +93,9 @@
 </template>
 <script>
 import { NcActionButton, NcColorPicker } from '@nextcloud/vue'
+import ArchiveClockIcon from 'vue-material-design-icons/ArchiveClockOutline.vue'
+import { editArchiveRule } from '../archive/archiveActions.js'
+import { canArchiveOnBoard } from '../../services/CompletedArchiveApi.js'
 import ArchiveIcon from 'vue-material-design-icons/ArchiveOutline.vue'
 import CardBulletedIcon from 'vue-material-design-icons/CardBulletedOutline.vue'
 import PencilIcon from 'vue-material-design-icons/PencilOutline.vue'
@@ -110,7 +120,7 @@ import { useBoardStore } from '../../stores/board.js'
 
 export default {
 	name: 'NcActionsCardMenuEntries',
-	components: { NcColorPicker, NcActionButton, ArchiveIcon, CardBulletedIcon, PencilIcon, SelectColor, AccountPlusIcon, AccountMinusIcon, CheckIcon, OpenInNewIcon, DeleteIcon },
+	components: { NcColorPicker, NcActionButton, ArchiveClockIcon, ArchiveIcon, CardBulletedIcon, PencilIcon, SelectColor, AccountPlusIcon, AccountMinusIcon, CheckIcon, OpenInNewIcon, DeleteIcon },
 	props: {
 		card: {
 			type: Object,
@@ -153,6 +163,10 @@ export default {
 		isInDoneColumn() {
 			return this.stackById(this.card.stackId)?.isDoneColumn === true
 		},
+		canConfigureArchive() {
+			const board = this.currentBoard?.id === this.boardId ? this.currentBoard : this.boardById(this.boardId)
+			return canArchiveOnBoard(board)
+		},
 		canEditBoard() {
 			if (this.currentBoard) {
 				return this.canEditPermission
@@ -180,6 +194,7 @@ export default {
 		},
 	},
 	methods: {
+		editArchiveRule,
 		...mapActions(useCardStore, {
 			deleteCardInStore: 'deleteCard',
 			changeCardDoneStatusInStore: 'changeCardDoneStatus',

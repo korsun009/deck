@@ -185,6 +185,70 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 		return $qb;
 	}
 
+	/** @return iterable<Card> */
+	public function findCompletedForArchive(int $boardId, ?int $stackId, ?DateTime $doneBefore = null): iterable {
+		$qb = $this->queryCardsByBoard($boardId);
+		$qb->andWhere($qb->expr()->eq('s.deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('c.deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('c.archived', $qb->createNamedParameter(false, IQueryBuilder::PARAM_BOOL)))
+			->andWhere($qb->expr()->isNotNull('c.done'))
+			->andWhere($qb->expr()->gt('c.id', $qb->createParameter('afterId')))
+			->orderBy('c.id')
+			->setMaxResults(250);
+		if ($stackId !== null) {
+			$qb->andWhere($qb->expr()->eq('c.stack_id', $qb->createNamedParameter($stackId, IQueryBuilder::PARAM_INT)));
+		}
+		if ($doneBefore !== null) {
+			$qb->andWhere($qb->expr()->lte('c.done', $qb->createNamedParameter($doneBefore, IQueryBuilder::PARAM_DATETIME_MUTABLE)));
+		}
+
+		$afterId = 0;
+		do {
+			$qb->setParameter('afterId', $afterId, IQueryBuilder::PARAM_INT);
+			$batch = $this->findEntities($qb);
+			foreach ($batch as $card) {
+				$afterId = $card->getId();
+				yield $card;
+			}
+		} while (count($batch) === 250);
+	}
+
+	public function archiveIfStillCompleted(Card $card, int $boardId): bool {
+		$done = $card->getDone();
+		if ($done === null || $card->getArchived() || $card->getDeletedAt() > 0) {
+			return false;
+		}
+
+		$qb = $this->db->getQueryBuilder();
+		$activeStacks = $this->db->getQueryBuilder();
+		$activeStacks->select('s.id')
+			->from('deck_stacks', 's')
+			->innerJoin('s', 'deck_boards', 'b', $activeStacks->expr()->eq('b.id', 's.board_id'))
+			->where($activeStacks->expr()->eq('b.id', $qb->createNamedParameter($boardId, IQueryBuilder::PARAM_INT)))
+			->andWhere($activeStacks->expr()->eq('s.deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($activeStacks->expr()->eq('b.deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($activeStacks->expr()->eq('b.archived', $qb->createNamedParameter(false, IQueryBuilder::PARAM_BOOL)))
+			->andWhere($activeStacks->expr()->isNull('b.external_id'));
+
+		$now = time();
+		$affected = $qb->update($this->getTableName())
+			->set('archived', $qb->createNamedParameter(true, IQueryBuilder::PARAM_BOOL))
+			->set('last_modified', $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($card->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('stack_id', $qb->createNamedParameter($card->getStackId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->in('stack_id', $qb->createFunction($activeStacks->getSQL())))
+			->andWhere($qb->expr()->eq('archived', $qb->createNamedParameter(false, IQueryBuilder::PARAM_BOOL)))
+			->andWhere($qb->expr()->eq('deleted_at', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('done', $qb->createNamedParameter($done, IQueryBuilder::PARAM_DATETIME_MUTABLE)))
+			->executeStatement();
+		if ($affected === 0) {
+			return false;
+		}
+		$card->setArchived(true);
+		$card->setLastModified($now);
+		return true;
+	}
+
 	public function queryCardsByBoards(array $boardIds): IQueryBuilder {
 		$qb = $this->db->getQueryBuilder();
 		$qb->selectDistinct('c.*')

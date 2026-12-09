@@ -62,6 +62,12 @@ return [
 		['name' => 'card#assignDependentCard', 'url' => '/cards/{cardId}/dependentCards/{dependentCardId}', 'verb' => 'POST'],
 		['name' => 'card#removeDependentCard', 'url' => '/cards/{cardId}/dependentCards/{dependentCardId}', 'verb' => 'DELETE'],
 
+		// archive completed cards and configure automatic archive
+		['name' => 'completed_archive#archive', 'url' => '/archive/completed', 'verb' => 'POST'],
+		['name' => 'completed_archive#rules', 'url' => '/archive/rules', 'verb' => 'GET'],
+		['name' => 'completed_archive#rule', 'url' => '/archive/rules/{scope}/{entityId}', 'verb' => 'GET'],
+		['name' => 'completed_archive#saveRule', 'url' => '/archive/rules/{scope}/{entityId}', 'verb' => 'PUT'],
+
 		// attachments
 		['name' => 'attachment#getAll', 'url' => '/cards/{cardId}/attachments', 'verb' => 'GET'],
 		['name' => 'attachment#create', 'url' => '/cards/{cardId}/attachment', 'verb' => 'POST'],
