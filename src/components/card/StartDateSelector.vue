@@ -7,7 +7,7 @@
 		<template #icon>
 			<CalendarStart :size="20" />
 		</template>
-		<template v-if="!card.done && !card.archived">
+		<template v-if="!card.done && !card.archived && canEdit">
 			<NcDateTimePickerNative v-if="startdate"
 				id="card-startdate-picker"
 				v-model="startdate"

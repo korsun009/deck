@@ -3,23 +3,23 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<CardDetailEntry :label="t('deck', 'Assign a due date to this card…')" data-test="due-date-selector">
+	<CardDetailEntry :label="$slots.picker ? t('deck', 'Card dates') : t('deck', 'Assign a due date to this card…')" data-test="due-date-selector">
 		<template #icon>
 			<Calendar v-if="!card.done" :size="20" />
 			<CalendarCheck v-else :size="20" />
 		</template>
-		<template v-if="!card.done && !card.archived">
-			<NcDateTimePickerNative v-if="duedate"
+		<template v-if="!card.done && !card.archived && canEdit">
+			<slot v-if="$slots.picker" name="picker" />
+			<NcDateTimePickerNative v-else-if="duedate"
 				id="card-duedate-picker"
 				v-model="duedate"
 				:placeholder="t('deck', 'Set a due date')"
 				:hide-label="true"
 				type="datetime-local" />
-			<NcActions v-if="canEdit"
-				:menu-name="!duedate ? t('deck', 'Add due date') : null"
+			<NcActions :menu-name="!duedate && !$slots.picker ? t('deck', 'Add due date') : t('deck', 'Due date shortcuts')"
 				variant="tertiary"
 				data-cy-due-date-actions>
-				<template v-if="!duedate" #icon>
+				<template v-if="!duedate && !$slots.picker" #icon>
 					<Plus :size="20" />
 				</template>
 				<NcActionButton v-for="shortcut in reminderOptions"
@@ -29,9 +29,9 @@
 					@click="() => selectShortcut(shortcut)">
 					{{ shortcut.label }}
 				</NcActionButton>
-				<NcActionSeparator />
+				<NcActionSeparator v-if="duedate || !$slots.picker" />
 
-				<NcActionButton v-if="!duedate"
+				<NcActionButton v-if="!duedate && !$slots.picker"
 					close-after-click
 					data-cy-due-date-pick
 					@click="initDate">
@@ -40,7 +40,7 @@
 					</template>
 					{{ t('deck', 'Choose a date') }}
 				</NcActionButton>
-				<NcActionButton v-else
+				<NcActionButton v-if="duedate"
 					icon="icon-delete"
 					close-after-click
 					data-cy-due-date-remove

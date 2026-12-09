@@ -18,13 +18,15 @@
 			@select="assignUserToCard"
 			@remove="removeUserFromCard" />
 
-		<StartDateSelector :card="card"
-			:can-edit="canEdit"
-			@input="debouncedUpdateCardStartDate" />
+		<StartDateSelector v-if="!canSchedule" :card="card" />
 
 		<DueDateSelector :card="card"
 			:can-edit="canEdit"
-			@input="debouncedUpdateCardDue" />
+			@input="updateCardDue">
+			<template v-if="canSchedule" #picker>
+				<CardPeriodPicker :key="card.id" :card="card" :save-dates="savePeriod" />
+			</template>
+		</DueDateSelector>
 
 		<DependentCardsSelector :card="card"
 			:can-edit="canEdit"
@@ -61,7 +63,7 @@ import TagSelector from './TagSelector.vue'
 import AssignmentSelector from './AssignmentSelector.vue'
 import DueDateSelector from './DueDateSelector.vue'
 import StartDateSelector from './StartDateSelector.vue'
-import { debounce } from 'lodash'
+import CardPeriodPicker from './CardPeriodPicker.vue'
 import DependentCardsSelector from './DependentCardsSelector.vue'
 import { useCardStore } from '../../stores/card.js'
 import { useBoardStore } from '../../stores/board.js'
@@ -73,6 +75,7 @@ export default {
 		DependentCardsSelector,
 		DueDateSelector,
 		StartDateSelector,
+		CardPeriodPicker,
 		AssignmentSelector,
 		TagSelector,
 		Description,
@@ -95,6 +98,9 @@ export default {
 	},
 	computed: {
 		...mapState(useBoardStore, ['currentBoard', 'canEdit', 'assignables']),
+		canSchedule() {
+			return this.canEdit && !this.card.done && !this.card.archived
+		},
 		cardDetailsInModal: {
 			get() {
 				return useSettingsStore().configByKey('cardDetailsInModal')
@@ -121,7 +127,7 @@ export default {
 			assignCardToUserInStore: 'assignCardToUser',
 			removeUserFromCardInStore: 'removeUserFromCard',
 			updateCardDueInStore: 'updateCardDue',
-			updateCardStartDateInStore: 'updateCardStartDate',
+			updateCardDatesInStore: 'updateCardDates',
 			addLabelInStore: 'addLabel',
 			removeLabelInStore: 'removeLabel',
 			assignDependentCardInStore: 'assignDependentCard',
@@ -165,25 +171,14 @@ export default {
 
 		updateCardDue(val) {
 			this.updateCardDueInStore({
-				...this.copiedCard,
+				...this.card,
 				duedate: val ? (new Date(val)).toISOString() : null,
 			})
 		},
 
-		debouncedUpdateCardDue: debounce(function(val) {
-			this.updateCardDue(val)
-		}, 500, { leading: true }),
-
-		updateCardStartDate(val) {
-			this.updateCardStartDateInStore({
-				...this.copiedCard,
-				startdate: val ? (new Date(val)).toISOString() : null,
-			})
+		savePeriod(dates) {
+			return this.updateCardDatesInStore({ ...this.card, ...dates })
 		},
-
-		debouncedUpdateCardStartDate: debounce(function(val) {
-			this.updateCardStartDate(val)
-		}, 500, { leading: true }),
 
 		addLabelToCard(newLabel) {
 			this.copiedCard.labels.push(newLabel)
