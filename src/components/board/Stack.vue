@@ -55,7 +55,7 @@
 				<NcActionButton v-if="canConfigureArchive && !showArchived"
 					close-after-click
 					data-cy="archive-completed-stack"
-					@click="confirmArchiveCompleted('stack', stack.id, t('deck', 'Archive completed cards in this list'))">
+					@click="confirmArchiveCompleted('stack', stack.id)">
 					<template #icon><ArchiveIcon :size="20" decorative /></template>
 					{{ t('deck', 'Archive completed cards in this list') }}
 				</NcActionButton>

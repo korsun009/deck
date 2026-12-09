@@ -84,7 +84,7 @@
 				:force-menu="true">
 				<NcActionButton close-after-click
 					data-cy="archive-completed-user"
-					@click="confirmArchiveCompleted('user', 0, t('deck', 'Archive completed cards on all editable boards'))">
+					@click="confirmArchiveCompleted('user', 0)">
 					<template #icon><ArchiveIcon :size="20" decorative /></template>
 					{{ t('deck', 'Archive completed cards on all editable boards') }}
 				</NcActionButton>
@@ -269,7 +269,7 @@
 					<NcActionButton v-if="canArchiveOnAnyBoard"
 						close-after-click
 						data-cy="archive-completed-user"
-						@click="confirmArchiveCompleted('user', 0, t('deck', 'Archive completed cards on all editable boards'))">
+						@click="confirmArchiveCompleted('user', 0)">
 						<template #icon><ArchiveIcon :size="20" decorative /></template>
 						{{ t('deck', 'Archive completed cards on all editable boards') }}
 					</NcActionButton>

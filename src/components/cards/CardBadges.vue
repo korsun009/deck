@@ -127,10 +127,8 @@ export default {
 
 	.inline-badges {
 		display: flex;
-		flex-direction: row;
-		flex-wrap: wrap;
+		align-items: center;
 		gap: 3px;
-		height: var(--default-clickable-area);
 	}
 
 	.badge-left, .badge-right {
@@ -138,6 +136,7 @@ export default {
 	}
 
 	.badge-left {
+		min-width: 0;
 		flex-basis: auto;
 		flex-grow: 1;
 		flex-shrink: 1;

@@ -362,6 +362,12 @@ class PermissionService {
 				}
 			}
 		}
+		$viewer = $this->userId;
+		if ($this->accessToken === null && $viewer !== null && !isset($users[$viewer])
+			&& $board->getExternalId() === null && $this->userManager->userExists($viewer)
+			&& $this->getPermissions($boardId, $viewer)[Acl::PERMISSION_READ]) {
+			$users[$viewer] = new User($viewer, $this->userManager);
+		}
 		$this->users[(string)$boardId] = $users;
 		return $this->users[(string)$boardId];
 	}

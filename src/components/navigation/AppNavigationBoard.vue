@@ -70,7 +70,7 @@
 					<NcActionButton v-if="canConfigureArchive"
 						close-after-click
 						data-cy="archive-completed-board"
-						@click="confirmArchiveCompleted('board', board.id, t('deck', 'Archive completed cards on this board'))">
+						@click="confirmArchiveCompleted('board', board.id)">
 						<template #icon><ArchiveIcon :size="20" decorative /></template>
 						{{ t('deck', 'Archive completed cards on this board') }}
 					</NcActionButton>

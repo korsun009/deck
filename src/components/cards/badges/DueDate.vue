@@ -8,7 +8,6 @@
 		<transition name="zoom">
 			<div v-if="schedule.target"
 				class="due"
-				:class="{ 'due--detailed': !compactMode }"
 				:title="tooltip"
 				:role="compactMode ? 'img' : null"
 				:aria-label="compactMode ? tooltip : null">
@@ -16,28 +15,9 @@
 					class="due--icon"
 					:size="16"
 					decorative />
-				<div v-if="!compactMode" class="due--label">
-					<template v-if="schedule.boundary === 'done'">
-						{{ relativeDate }}
-					</template>
-					<template v-else>
-						<div v-if="hasRange" class="due--range">
-							<time :datetime="card.startdate">{{ startText }}</time>
-							<span aria-hidden="true"> – </span>
-							<time :datetime="card.duedate">{{ endText }}</time>
-						</div>
-						<div v-else>
-							<span class="due--boundary">{{ boundaryLabel }}</span>
-							{{ ' ' }}
-							<time :datetime="card.duedate || card.startdate">{{ startText || endText }}</time>
-						</div>
-						<div class="due--details">
-							<span v-if="duration">{{ duration }}</span>
-							<span v-if="duration" aria-hidden="true">·</span>
-							<span>{{ countdown }}</span>
-						</div>
-					</template>
-				</div>
+				<span v-if="!compactMode" class="due--label">
+					{{ label }}
+				</span>
 			</div>
 		</transition>
 	</div>
@@ -76,8 +56,8 @@ const schedule = computed(() => cardSchedule(card, now.value))
 const hasRange = computed(() => schedule.value.start !== null && schedule.value.due !== null)
 const icon = computed(() => {
 	if (schedule.value.state === 'Done') return CheckCircle
-	if (schedule.value.state === 'Overdue') return Clock
 	if (hasRange.value) return CalendarRange
+	if (schedule.value.state === 'Overdue') return Clock
 	return schedule.value.boundary === 'start' ? CalendarStart : ClockOutline
 })
 
@@ -99,10 +79,14 @@ const duration = computed(() => {
 })
 const boundaryLabel = computed(() => schedule.value.boundary === 'start' ? t('deck', 'Start date') : t('deck', 'Due date'))
 const countdown = computed(() => {
-	if (!hasRange.value) return relativeDate.value
+	if (schedule.value.boundary === 'done') return relativeDate.value
 	return schedule.value.boundary === 'start'
 		? t('deck', 'Starts {relative}', { relative: relativeDate.value })
 		: t('deck', 'Due {relative}', { relative: relativeDate.value })
+})
+const label = computed(() => {
+	if (hasRange.value || schedule.value.boundary === 'start') return countdown.value
+	return relativeDate.value
 })
 const tooltip = computed(() => {
 	const { boundary, target } = schedule.value
@@ -119,6 +103,7 @@ const tooltip = computed(() => {
 	.duedate {
 		min-inline-size: 0;
 		max-inline-size: 100%;
+		flex-shrink: 1;
 	}
 
 	.due {
@@ -128,7 +113,7 @@ const tooltip = computed(() => {
 		font-size: 90%;
 		display: flex;
 		align-items: center;
-		flex-shrink: 1;
+		min-inline-size: 0;
 		z-index: 2;
 
 		[data-due-state='Overdue'] & {
@@ -145,12 +130,6 @@ const tooltip = computed(() => {
 		}
 	}
 
-	.due--detailed {
-		border-radius: var(--border-radius-element);
-		align-items: flex-start;
-		padding-block: 4px;
-	}
-
 	.due--icon {
 		flex: none;
 	}
@@ -160,26 +139,8 @@ const tooltip = computed(() => {
 		margin-inline-start: 4px;
 		font-size: 13px;
 		line-height: 1.35;
-	}
-
-	.due--boundary {
-		font-weight: 600;
-	}
-
-	.due--range time {
 		white-space: nowrap;
-	}
-
-	.due--details {
-		display: flex;
-		flex-wrap: wrap;
-		column-gap: 4px;
-		font-size: 12px;
-	}
-
-	@media print {
-		.due--details {
-			display: none;
-		}
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 </style>

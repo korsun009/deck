@@ -15,13 +15,18 @@ import { useStackStore } from '../../stores/stack.js'
  *
  * @param {string} scope Archive scope
  * @param {number} entityId Board or list identifier, or 0 for all boards
- * @param {string} label Confirmation heading
  */
-export async function confirmArchiveCompleted(scope, entityId, label) {
+export async function confirmArchiveCompleted(scope, entityId) {
+	const scopeText = {
+		stack: t('deck', 'Move completed cards in this list to the archive?'),
+		board: t('deck', 'Move completed cards on this board to the archive?'),
+		user: t('deck', 'Move completed cards on all editable boards to the archive?'),
+	}
 	const confirmed = await showConfirmation({
-		name: label,
-		text: t('deck', 'Completed cards will move to the archive and keep their completion dates. You can restore them from the archive.'),
-		labelConfirm: t('deck', 'Archive completed cards'),
+		name: t('deck', 'Archive completed?'),
+		text: scopeText[scope],
+		labelConfirm: t('deck', 'Archive'),
+		labelReject: t('deck', 'Cancel'),
 	})
 	if (!confirmed) return
 
