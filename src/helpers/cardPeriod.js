@@ -137,3 +137,30 @@ export function calendarDays(month, firstWeekday) {
 	const offset = (new Date(first).getUTCDay() - firstWeekday + 7) % 7
 	return Array.from({ length: 42 }, (_, day) => shiftDay(first, day - offset))
 }
+
+/**
+ * Keep the picker inside its window, including when Deck is inside Calendar's frame.
+ *
+ * @param {DOMRect} trigger Date button bounds
+ * @param {number} viewportWidth Width of the window containing the picker
+ * @param {number} viewportHeight Height of the window containing the picker
+ * @param {boolean} rtl Whether inline start is on the right
+ */
+export function periodPopoverPlacement(trigger, viewportWidth, viewportHeight, rtl) {
+	const clearance = 18
+	const above = trigger.top
+	const below = viewportHeight - trigger.bottom
+	const verticalSpace = Math.max(above, below)
+	const left = trigger.left
+	const right = viewportWidth - trigger.right
+	if (verticalSpace < 420 && Math.max(left, right) >= 330 + clearance) {
+		return {
+			placement: right >= left ? (rtl ? 'start' : 'end') : (rtl ? 'end' : 'start'),
+			maxHeight: Math.max(1, Math.floor(viewportHeight - clearance)),
+		}
+	}
+	return {
+		placement: above > below ? 'top-start' : 'bottom-start',
+		maxHeight: Math.max(1, Math.floor(verticalSpace - clearance)),
+	}
+}

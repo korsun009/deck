@@ -4,13 +4,16 @@
 -->
 <template>
 	<NcPopover :shown="shown"
-		placement="bottom-start"
+		:placement="placement"
 		no-close-on-click-outside
 		popup-role="dialog"
 		:aria-label="t('deck', 'Card dates')"
 		@update:shown="setShown">
 		<template #trigger>
-			<NcButton variant="secondary" :disabled="saving" data-cy-card-period>
+			<NcButton ref="trigger"
+				variant="secondary"
+				:disabled="saving"
+				data-cy-card-period>
 				<template #icon>
 					<CalendarRangeOutline :size="20" decorative />
 				</template>
@@ -21,6 +24,7 @@
 		<div v-if="draft"
 			ref="panel"
 			class="period-picker"
+			:style="{ maxBlockSize: maxHeight ? `${maxHeight}px` : null }"
 			@keydown.esc.stop.prevent="escape">
 			<div class="period-view" @click.self="closeClock">
 				<CardPeriodClock v-if="clock"
@@ -144,7 +148,7 @@ import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
 import ClockOutline from 'vue-material-design-icons/ClockOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
-import { calendarDays, createPeriod, normalizeTime, periodUpdate, selectDay, shiftDay } from '../../helpers/cardPeriod.js'
+import { calendarDays, createPeriod, normalizeTime, periodPopoverPlacement, periodUpdate, selectDay, shiftDay } from '../../helpers/cardPeriod.js'
 import CardPeriodClock from './CardPeriodClock.vue'
 
 export default defineComponent({
@@ -159,6 +163,8 @@ export default defineComponent({
 			locale: getCanonicalLocale(),
 			firstWeekday: getFirstDay(),
 			shown: false,
+			placement: 'bottom-start',
+			maxHeight: null,
 			saving: false,
 			clock: null,
 			draft: null,
@@ -203,9 +209,11 @@ export default defineComponent({
 			if (this.clock) this.closeClock(false)
 			else this.shown = false
 		}, { ignore: [() => this.$el] })
+		window.addEventListener('resize', this.fitPopover)
 	},
 	beforeUnmount() {
 		this.stopOutsideClick()
+		window.removeEventListener('resize', this.fitPopover)
 	},
 	methods: {
 		formatDate(day, options) {
@@ -221,6 +229,7 @@ export default defineComponent({
 		},
 		setShown(value) {
 			if (value) {
+				this.fitPopover()
 				this.today = createPeriod({ startdate: new Date() }).start.date
 				const { startdate, duedate } = this.card
 				this.initialDates = { startdate, duedate }
@@ -235,6 +244,14 @@ export default defineComponent({
 				this.clock = null
 			}
 			this.shown = value
+		},
+		fitPopover() {
+			const trigger = this.$refs.trigger?.$el
+			if (!trigger) return
+			const rtl = getComputedStyle(trigger).direction === 'rtl'
+			const { placement, maxHeight } = periodPopoverPlacement(trigger.getBoundingClientRect(), window.innerWidth, window.innerHeight, rtl)
+			this.placement = placement
+			this.maxHeight = maxHeight
 		},
 		navigateMonth(offset) {
 			this.hoverDay = null

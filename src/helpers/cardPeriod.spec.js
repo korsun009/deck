@@ -4,13 +4,21 @@
  */
 
 import { describe, expect, it } from '@jest/globals'
-import { calendarDays, createPeriod, normalizeTime, periodUpdate, selectDay } from './cardPeriod.js'
+import { calendarDays, createPeriod, normalizeTime, periodPopoverPlacement, periodUpdate, selectDay } from './cardPeriod.js'
 
 const day = '2026-12-09'
 const nextDay = '2026-12-10'
 const boundary = (date, time = '') => ({ date, time })
 
 describe('card period', () => {
+	it('fits the popover on the roomier side of the trigger', () => {
+		const trigger = { top: 261, bottom: 295, left: 40, right: 220 }
+		expect(periodPopoverPlacement(trigger, 360, 692, false)).toEqual({ placement: 'bottom-start', maxHeight: 379 })
+		expect(periodPopoverPlacement({ ...trigger, top: 520, bottom: 554 }, 900, 692, false)).toEqual({ placement: 'top-start', maxHeight: 502 })
+		expect(periodPopoverPlacement(trigger, 900, 692, false)).toEqual({ placement: 'end', maxHeight: 674 })
+		expect(periodPopoverPlacement(trigger, 900, 692, true)).toEqual({ placement: 'start', maxHeight: 674 })
+	})
+
 	it('cycles a single day through start, both, end, and start again', () => {
 		const start = { start: boundary(day), end: null }
 		const both = { start: boundary(day), end: boundary(day) }
