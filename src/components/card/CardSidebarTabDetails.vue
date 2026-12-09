@@ -7,6 +7,7 @@
 	<div v-if="card && copiedCard">
 		<TagSelector :card="card"
 			:labels="currentBoard.labels"
+			:board-id="canEdit && canManage && !currentBoard.archived && !card.archived ? currentBoard.id : null"
 			:disabled="!canEdit"
 			@select="addLabelToCard"
 			@remove="removeLabelFromCard"
@@ -100,7 +101,7 @@ export default {
 		}
 	},
 	computed: {
-		...mapState(useBoardStore, ['currentBoard', 'canEdit', 'assignables']),
+		...mapState(useBoardStore, ['currentBoard', 'canEdit', 'canManage', 'assignables']),
 		usePeriodPicker() {
 			return useSettingsStore().configByKey('periodDatePicker') === true
 				&& this.canEdit && !this.card.done && !this.card.archived
@@ -193,7 +194,10 @@ export default {
 		},
 
 		addLabelToCard(newLabel) {
-			this.copiedCard.labels.push(newLabel)
+			if (!this.currentBoard.labels.some(label => label.id === newLabel.id)) {
+				this.currentBoard.labels.push(newLabel)
+			}
+			this.copiedCard.labels = [...this.card.labels, newLabel]
 			const data = {
 				card: this.copiedCard,
 				labelId: newLabel.id,
@@ -213,12 +217,7 @@ export default {
 		},
 
 		removeLabelFromCard(removedLabel) {
-			const removeIndex = this.copiedCard.labels.findIndex((label) => {
-				return label.id === removedLabel.id
-			})
-			if (removeIndex !== -1) {
-				this.copiedCard.labels.splice(removeIndex, 1)
-			}
+			this.copiedCard.labels = this.card.labels.filter(label => label.id !== removedLabel.id)
 
 			const data = {
 				card: this.copiedCard,

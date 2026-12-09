@@ -57,6 +57,42 @@ class LabelMapper extends DeckMapper implements IPermissionMapper {
 		return $exists;
 	}
 
+	/** @return Label[] */
+	public function findByPersonalLabel(int $personalLabelId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('personal_label_id', $qb->createNamedParameter($personalLabelId, IQueryBuilder::PARAM_INT)))
+			->orderBy('board_id');
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * A local edit can detach a projection while the personal label is being
+	 * edited. Update only rows still attached to this personal label.
+	 */
+	public function updateProjection(Label $projection, PersonalLabel $personalLabel): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('title', $qb->createNamedParameter($personalLabel->getTitle()))
+			->set('color', $qb->createNamedParameter($personalLabel->getColor()))
+			->set('last_modified', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($projection->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('personal_label_id', $qb->createNamedParameter($personalLabel->getId(), IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement() > 0;
+	}
+
+	public function detachProjections(int $personalLabelId, ?int $labelId = null): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('personal_label_id', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
+			->where($qb->expr()->eq('personal_label_id', $qb->createNamedParameter($personalLabelId, IQueryBuilder::PARAM_INT)));
+		if ($labelId !== null) {
+			$qb->andWhere($qb->expr()->eq('id', $qb->createNamedParameter($labelId, IQueryBuilder::PARAM_INT)));
+		}
+		$qb->executeStatement();
+	}
+
 	public function delete(Entity $entity): Entity {
 		// delete assigned labels
 		$this->deleteLabelAssignments($entity->getId());

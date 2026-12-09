@@ -11,7 +11,7 @@
 			class="selector-wrapper--selector"
 			:keep-open="true"
 			:multiple="true"
-			:disabled="disabled"
+			:disabled="disabled || addingPersonalTag"
 			:options="labelsSorted"
 			:aria-label-combobox="t('deck', 'Assign a tag to this card…')"
 			:placeholder="t('deck', 'Select or create a tag…')"
@@ -27,7 +27,8 @@
 				<div v-if="!scope?.isTag" :style="{ backgroundColor: '#' + scope.color, color: textColor(scope.color)}" class="tag">
 					{{ scope.title }}
 				</div>
-				<div v-else>
+				<span v-if="scope.personalLabelId" class="personal-tag">{{ t('deck', 'Personal tag') }}</span>
+				<div v-if="scope?.isTag">
 					{{ t('deck', 'Create a new tag:') }} <div class="tag">
 						{{ scope.label }}
 					</div>
@@ -44,6 +45,10 @@
 
 <script>
 import { NcSelect } from '@nextcloud/vue'
+import { showError } from '@nextcloud/dialogs'
+import { mapActions, mapState } from 'pinia'
+import { labelApi, labelErrorMessage } from '../../services/LabelApi.js'
+import { useBoardStore } from '../../stores/board.js'
 import Color from '../../mixins/color.js'
 import TagMultiple from 'vue-material-design-icons/TagMultipleOutline.vue'
 
@@ -60,28 +65,71 @@ export default {
 			type: Array,
 			default: () => [],
 		},
+		boardId: {
+			type: Number,
+			default: null,
+		},
 		disabled: {
 			type: Boolean,
 			default: false,
 		},
 	},
 	emits: ['select', 'remove', 'newtag'],
+	data() {
+		return { addingPersonalTag: false }
+	},
 	computed: {
+		...mapState(useBoardStore, ['personalLabels']),
 		labelsSorted() {
-			return [...this.labels].sort((a, b) => (a.title < b.title) ? -1 : 1)
-				.filter(label => this.card.labels.findIndex((l) => l.id === label.id) === -1)
+			const assignedIds = new Set(this.card.labels.map(label => label.id))
+			const available = this.labels.filter(label => !assignedIds.has(label.id))
+			if (this.boardId !== null) {
+				const boardNames = new Set(this.labels.map(label => label.title.toLocaleLowerCase()))
+				available.push(...this.personalLabels
+					.filter(label => !boardNames.has(label.title.toLocaleLowerCase()))
+					.map(label => ({ ...label, id: 'personal-' + label.id, personalLabelId: label.id })))
+			}
+			return available.sort((a, b) => a.title.localeCompare(b.title))
 		},
 		assignedLabels() {
 			return [...this.card.labels].sort((a, b) => (a.title < b.title) ? -1 : 1)
 		},
 	},
+	watch: {
+		boardId: {
+			immediate: true,
+			async handler(id) {
+				if (id === null) return
+				try {
+					await this.loadPersonalLabels()
+				} catch {
+					showError(t('deck', 'Could not load personal tags.'))
+				}
+			},
+		},
+	},
 	methods: {
-		onSelect(options) {
-			const addedLabel = options.filter(option => !this.card.labels.includes(option) && option.id && option.color)
-			if (addedLabel.length === 0) {
+		...mapActions(useBoardStore, ['loadPersonalLabels']),
+		async onSelect(options) {
+			const assignedIds = new Set(this.card.labels.map(label => label.id))
+			const label = options.find(option => !assignedIds.has(option.id) && option.id && option.color)
+			if (!label || this.addingPersonalTag) return
+			if (!label.personalLabelId) {
+				this.$emit('select', label)
 				return
 			}
-			this.$emit('select', addedLabel[0])
+
+			const boardId = this.boardId
+			const card = this.card
+			this.addingPersonalTag = true
+			try {
+				const projection = await labelApi.applyPersonal(boardId, label.personalLabelId)
+				if (this.boardId === boardId && this.card.id === card.id) this.$emit('select', projection)
+			} catch (error) {
+				showError(labelErrorMessage(error))
+			} finally {
+				this.addingPersonalTag = false
+			}
 		},
 		onRemove(removedLabel) {
 			this.$emit('remove', removedLabel)
@@ -111,4 +159,10 @@ export default {
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
+
+.personal-tag {
+	color: var(--color-text-maxcontrast);
+	font-size: 0.9em;
+}
+
 </style>

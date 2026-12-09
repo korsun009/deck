@@ -77,6 +77,14 @@ return [
 		['name' => 'label#update', 'url' => '/labels/{labelId}', 'verb' => 'PUT'],
 		['name' => 'label#delete', 'url' => '/labels/{labelId}', 'verb' => 'DELETE'],
 
+		// personal label catalog and board label hub
+		['name' => 'personal_label#index', 'url' => '/personal-labels', 'verb' => 'GET'],
+		['name' => 'personal_label#create', 'url' => '/personal-labels', 'verb' => 'POST'],
+		['name' => 'personal_label#update', 'url' => '/personal-labels/{id}', 'verb' => 'PUT'],
+		['name' => 'personal_label#delete', 'url' => '/personal-labels/{id}', 'verb' => 'DELETE'],
+		['name' => 'personal_label#board', 'url' => '/boards/{boardId}/label-hub', 'verb' => 'GET'],
+		['name' => 'personal_label#addToBoard', 'url' => '/boards/{boardId}/personal-labels/{id}', 'verb' => 'POST'],
+
 		// api
 		['name' => 'board_api#index', 'url' => '/api/v{apiVersion}/boards', 'verb' => 'GET'],
 		['name' => 'board_api#create', 'url' => '/api/v{apiVersion}/boards', 'verb' => 'POST'],

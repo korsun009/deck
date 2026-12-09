@@ -8,6 +8,7 @@
 		<NcModal v-if="showAddCardModal" class="card-selector" @close="clickHideAddCardModel">
 			<CreateNewCardCustomPicker show-created-notice @cancel="clickHideAddCardModel" />
 		</NcModal>
+		<LabelHub v-if="showLabelHub && board" :board-id="board.id" @close="showLabelHub = false" />
 		<div v-if="overviewName" class="board-title">
 			<div class="board-bullet icon-calendar-dark" />
 			<h2 dir="auto">
@@ -275,6 +276,13 @@
 						</template>
 						{{ showCardCover ? t('deck', 'Hide card cover images') : t('deck', 'Show card cover images') }}
 					</NcActionButton>
+					<NcActionSeparator />
+					<NcActionButton data-cy="action:label-hub" @click="showLabelHub = true">
+						<template #icon>
+							<TagMultipleIcon :size="20" decorative />
+						</template>
+						{{ t('deck', 'Tag settings') }}
+					</NcActionButton>
 				</NcActions>
 				<!-- FIXME: NcActionRouter currently doesn't work as an inline action -->
 				<NcActions v-if="isFullApp">
@@ -302,7 +310,9 @@ import ArrowCollapseVerticalIcon from 'vue-material-design-icons/ArrowCollapseVe
 import ArrowExpandVerticalIcon from 'vue-material-design-icons/ArrowExpandVertical.vue'
 import ViewColumnIcon from 'vue-material-design-icons/ViewColumn.vue'
 import ChartGanttIcon from 'vue-material-design-icons/ChartGantt.vue'
+import TagMultipleIcon from 'vue-material-design-icons/TagMultipleOutline.vue'
 import SessionList from './SessionList.vue'
+import LabelHub from './board/LabelHub.vue'
 import { isNotifyPushEnabled } from '../sessions.js'
 import CreateNewCardCustomPicker from '../views/CreateNewCardCustomPicker.vue'
 import { getCurrentUser } from '@nextcloud/auth'
@@ -333,6 +343,8 @@ export default {
 		NcActionSeparator,
 		TableColumnPlusAfter,
 		SessionList,
+		LabelHub,
+		TagMultipleIcon,
 	},
 	directives: {
 		vOnClickOutside,
@@ -370,6 +382,7 @@ export default {
 			isAddStackVisible: false,
 			filter: { tags: [], users: [], due: '', unassigned: false, completed: 'both' },
 			showAddCardModal: false,
+			showLabelHub: false,
 			defaultPageTitle: false,
 			isNotifyPushEnabled: isNotifyPushEnabled(),
 		}

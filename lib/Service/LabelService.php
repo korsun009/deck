@@ -119,6 +119,9 @@ class LabelService {
 			throw new StatusException('Operation not allowed. This board is archived.');
 		}
 
+		if ($label->getTitle() !== $title || $label->getColor() !== $color) {
+			$label->setPersonalLabelId(null);
+		}
 		$label->setTitle($title);
 		$label->setColor($color);
 		$this->changeHelper->boardChanged($label->getBoardId());

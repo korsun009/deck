@@ -7,11 +7,13 @@ import { defineStore } from 'pinia'
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { BoardApi } from '../services/BoardApi.js'
+import { labelApi } from '../services/LabelApi.js'
 import { useStackStore } from './stack.js'
 import { useCardStore } from './card.js'
 import { loadState } from '@nextcloud/initial-state'
 
 const apiClient = new BoardApi()
+let personalLabelsRequest
 
 export const BOARD_FILTERS = {
 	ALL: '',
@@ -22,6 +24,8 @@ export const BOARD_FILTERS = {
 export const useBoardStore = defineStore('board', {
 	state: () => ({
 		currentBoard: null,
+		personalLabels: [],
+		personalLabelsLoaded: false,
 		showArchived: false,
 		viewModeByBoard: {},
 		assignableUsers: [],
@@ -238,6 +242,31 @@ export const useBoardStore = defineStore('board', {
 
 			if (this.currentBoard?.id === storedBoard.id) {
 				this.setCurrentBoard(storedBoard)
+			}
+		},
+		async loadPersonalLabels(force = false) {
+			if (this.personalLabelsLoaded && !force) return
+			personalLabelsRequest ??= labelApi.listPersonal().finally(() => {
+				personalLabelsRequest = null
+			})
+			this.personalLabels = await personalLabelsRequest
+			this.personalLabelsLoaded = true
+		},
+		applyBoardLabelSnapshot(boardId, labels) {
+			if (this.currentBoard?.id !== boardId) return
+
+			const previousIds = new Set(this.currentBoard.labels.map(label => label.id))
+			const labelsById = new Map(labels.map(label => [label.id, label]))
+			this.currentBoard.labels = labels
+			this.filter.tags = this.filter.tags.filter(id => labelsById.has(id))
+
+			for (const card of useCardStore().cards) {
+				if (!card.labels?.some(label => previousIds.has(label.id))) continue
+				card.labels = card.labels.flatMap(label => {
+					if (!previousIds.has(label.id)) return [label]
+					const updated = labelsById.get(label.id)
+					return updated ? [{ ...label, title: updated.title, color: updated.color }] : []
+				})
 			}
 		},
 		async removeLabelFromCurrentBoard(label) {

@@ -15,6 +15,7 @@ use OCA\Deck\Db\AclMapper;
 use OCA\Deck\Db\AssignmentMapper;
 use OCA\Deck\Db\BoardMapper;
 use OCA\Deck\Service\CirclesService;
+use OCA\Deck\Service\PersonalLabelService;
 use OCA\Deck\Service\TeamBoardService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -29,6 +30,7 @@ class ParticipantCleanupListener implements IEventListener {
 		private BoardMapper $boardMapper,
 		private CirclesService $circlesService,
 		private TeamBoardService $teamBoardService,
+		private PersonalLabelService $personalLabelService,
 	) {
 	}
 
@@ -48,6 +50,7 @@ class ParticipantCleanupListener implements IEventListener {
 				$this->boardMapper->delete($board);
 			}
 
+			$this->personalLabelService->deleteByOwner($userId);
 			$this->cleanupByParticipant(Acl::PERMISSION_TYPE_USER, $userId);
 		}
 

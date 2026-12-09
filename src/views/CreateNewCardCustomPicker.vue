@@ -58,6 +58,7 @@
 
 			<TagSelector :card="card"
 				:labels="labels"
+				:board-id="selectedBoard?.permissions?.PERMISSION_MANAGE && !selectedBoard.archived ? selectedBoard.id : null"
 				:disabled="loading || !selectedBoard"
 				@select="onSelectLabel"
 				@remove="onRemoveLabel"
@@ -282,6 +283,7 @@ export default {
 		},
 		onSelectLabel(label) {
 			if (!label.id) return
+			if (!this.labels.some(item => item.id === label.id)) this.labels.push(label)
 			this.card.labels.push(label)
 		},
 		onRemoveLabel(removedLabel) {

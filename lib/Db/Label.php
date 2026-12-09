@@ -16,6 +16,8 @@ namespace OCA\Deck\Db;
  * @method void setBoardId(int $boardId)
  * @method int getCardId()
  * @method void setCardId(int $cardId)
+ * @method ?int getPersonalLabelId()
+ * @method void setPersonalLabelId(?int $personalLabelId)
  * @method int getLastModified()
  * @method void setLastModified(int $lastModified)
  */
@@ -25,12 +27,20 @@ class Label extends RelationalEntity {
 	protected $boardId;
 	protected $cardId;
 	protected $lastModified;
+	protected $personalLabelId;
 
 	public function __construct() {
 		$this->addType('id', 'integer');
 		$this->addType('boardId', 'integer');
 		$this->addType('cardId', 'integer');
 		$this->addType('lastModified', 'integer');
+		$this->addType('personalLabelId', 'integer');
+	}
+
+	public function jsonSerialize(): array {
+		$data = parent::jsonSerialize();
+		unset($data['personalLabelId']);
+		return $data;
 	}
 
 	public function getETag(): string {
