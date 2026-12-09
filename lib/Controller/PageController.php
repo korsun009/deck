@@ -143,8 +143,8 @@ class PageController extends Controller {
 		$response = new TemplateResponse(
 			'deck',
 			'main',
-			[],
-			TemplateResponse::RENDER_AS_BASE,
+			['cardEmbed' => true],
+			TemplateResponse::RENDER_AS_USER,
 			$boardId !== null ? Http::STATUS_OK : Http::STATUS_NOT_FOUND,
 		);
 		$csp = new ContentSecurityPolicy();

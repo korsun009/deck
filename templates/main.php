@@ -5,4 +5,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+if ($_['cardEmbed'] ?? false) {
+	style('deck', 'card-embed');
+}
 script('deck', 'deck-main');
