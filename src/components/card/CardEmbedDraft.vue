@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<form class="card-draft" :aria-busy="saving" @submit.prevent="createCard">
+	<form ref="form" class="card-draft" :aria-busy="saving" @submit.prevent="createCard">
 		<header class="card-draft__header">
 			<h2>{{ t('deck', 'Create card') }}</h2>
 			<NcButton variant="tertiary"
@@ -26,6 +26,7 @@
 				:options="editableBoards"
 				:input-label="t('deck', 'Select a board')"
 				:disabled="saving"
+				placement="top"
 				label="title"
 				track-by="id"
 				:clearable="false" />
@@ -34,6 +35,7 @@
 				:input-label="t('deck', 'Select a list')"
 				:loading="loadingLists"
 				:disabled="saving || !availableStacks.length"
+				placement="top"
 				label="title"
 				track-by="id"
 				:clearable="false" />
@@ -60,6 +62,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { t } from '@nextcloud/l10n'
 import { NcButton, NcLoadingIcon, NcSelect, NcTextField } from '@nextcloud/vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
@@ -74,7 +77,9 @@ const props = defineProps({
 	duedate: { type: String, default: null },
 	allDay: Boolean,
 })
-const emit = defineEmits(['close', 'created'])
+const emit = defineEmits(['close', 'created', 'resize'])
+const form = ref(null)
+useResizeObserver(form, ([entry]) => emit('resize', entry.target.offsetHeight))
 const boardStore = useBoardStore()
 const cardStore = useCardStore()
 const stackStore = useStackStore()
@@ -155,9 +160,10 @@ async function createCard() {
 
 <style scoped lang="scss">
 .card-draft {
-	display: grid;
-	grid-template-rows: auto minmax(0, 1fr) auto;
-	block-size: 100%;
+	display: flex;
+	flex-direction: column;
+	padding: 8px 14px 12px;
+	gap: 8px;
 }
 
 .card-draft__header,
@@ -166,35 +172,37 @@ async function createCard() {
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
-	padding: 8px 16px;
 }
 
 .card-draft__header {
-	border-bottom: 1px solid var(--color-border);
-
 	h2 {
 		margin: 0;
+		font-size: 18px;
 	}
 }
 
 .card-draft__fields {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	padding: 14px 16px;
-	overflow: auto;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
 
-	> * {
-		flex-shrink: 0;
+	> :first-child,
+	> p {
+		grid-column: 1 / -1;
 	}
 }
 
 .card-draft__actions {
 	justify-content: end;
-	border-top: 1px solid var(--color-border);
 }
 
 .card-draft__error {
 	color: var(--color-error-text);
+}
+
+@media (max-width: 340px) {
+	.card-draft__fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 </style>

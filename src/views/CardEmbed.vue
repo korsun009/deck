@@ -17,6 +17,7 @@
 			:startdate="startdate"
 			:duedate="duedate"
 			:all-day="allDay"
+			@resize="height => notifyParent('deck:card-embed-size', { height })"
 			@created="openCreatedCard"
 			@close="close" />
 		<div v-else class="deck-card-embed__editor">
@@ -48,10 +49,11 @@ const activeCardId = ref(cardId)
 
 /**
  * Send an event scoped to the original embed session, including new-card drafts.
- * @param type
+ * @param {string} type Embed event name
+ * @param {object} details Event payload
  */
-function notifyParent(type) {
-	window.parent.postMessage({ type, cardId }, window.location.origin)
+function notifyParent(type, details = {}) {
+	window.parent.postMessage({ ...details, type, cardId }, window.location.origin)
 }
 
 /** Report closure to the containing Calendar dialog. */
@@ -104,6 +106,10 @@ watch(() => cards.cardById(activeCardId.value), (card, previous) => {
 	block-size: 100%;
 	overflow: hidden;
 	background: var(--color-main-background);
+}
+
+.deck-card-embed:has(.card-draft) {
+	overflow-y: auto;
 }
 
 .deck-card-embed__editor {

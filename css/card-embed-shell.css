@@ -30,3 +30,7 @@ body#body-user #content {
 	overflow: hidden;
 	background: var(--color-main-background);
 }
+
+body#body-user:has(.card-draft) .vs__dropdown-menu {
+	max-height: 96px;
+}
