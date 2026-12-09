@@ -3,7 +3,10 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<form ref="form" class="card-draft" :aria-busy="saving" @submit.prevent="createCard">
+	<form ref="form"
+		class="card-draft"
+		:aria-busy="saving"
+		@submit.prevent="createCard">
 		<header class="card-draft__header">
 			<h2>{{ t('deck', 'Create card') }}</h2>
 			<NcButton variant="tertiary"
