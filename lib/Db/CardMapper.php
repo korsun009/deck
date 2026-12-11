@@ -11,6 +11,7 @@ use DateTime;
 use Exception;
 use OCA\Deck\AppInfo\Application;
 use OCA\Deck\Search\Query\SearchQuery;
+use OCA\Deck\StatusException;
 use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -100,11 +101,33 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 			} catch (Exception $e) {
 			}
 		}
-		// Invalidate cache when the card may be moved to a different board
-		if (isset($updatedFields['stackId'])) {
-			$this->cache->remove('findBoardId:' . $entity->getId());
+		if (!isset($updatedFields['stackId'])) {
+			return parent::update($entity);
 		}
-		return parent::update($entity);
+
+		$this->db->beginTransaction();
+		try {
+			$entity = parent::update($entity);
+			$this->deleteLabelsOutsideStack($entity->getId(), $entity->getStackId());
+			$this->db->commit();
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+		$this->cache->remove('findBoardId:' . $entity->getId());
+		return $entity;
+	}
+
+	private function deleteLabelsOutsideStack(int $cardId, int $stackId): void {
+		$qb = $this->db->getQueryBuilder();
+		$foreignLabels = $this->db->getQueryBuilder();
+		$foreignLabels->select('label_id')
+			->from('deck_label_scopes')
+			->where($foreignLabels->expr()->neq('stack_id', $qb->createNamedParameter($stackId, IQueryBuilder::PARAM_INT)));
+		$qb->delete('deck_assigned_labels')
+			->where($qb->expr()->eq('card_id', $qb->createNamedParameter($cardId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->in('label_id', $qb->createFunction($foreignLabels->getSQL())));
+		$qb->executeStatement();
 	}
 
 	public function markNotified(Card $card): Entity {
@@ -724,6 +747,36 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 	}
 
 	public function assignLabel(int $card, int $label): void {
+		$stackId = $this->labelMapper->find($label)->getStackId();
+		if ($stackId === null) {
+			$this->insertLabelAssignment($card, $label);
+			return;
+		}
+
+		// Serialize assignment with card moves on all supported databases.
+		$this->db->beginTransaction();
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update($this->getTableName())
+				->set('stack_id', 'stack_id')
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($card, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+			$this->labelMapper->lockScope($label);
+			if ($this->labelMapper->find($label)->getStackId() !== $stackId || $this->find($card, false)->getStackId() !== $stackId) {
+				throw new StatusException('Operation not allowed. Label does not exist.');
+			}
+			$assigned = $this->labelMapper->findAssignedLabelsForCard($card);
+			if (!in_array($label, array_map(fn (Label $item) => $item->getId(), $assigned), true)) {
+				$this->insertLabelAssignment($card, $label);
+			}
+			$this->db->commit();
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+	}
+
+	private function insertLabelAssignment(int $card, int $label): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->insert('deck_assigned_labels')
 			->values([

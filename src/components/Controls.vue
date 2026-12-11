@@ -119,7 +119,10 @@
 										class="checkbox"
 										:value="label.id"
 										@change="setFilter">
-									<label :for="label.id"><span class="label" :style="labelStyle(label)">{{ label.title }}</span></label>
+									<label :for="label.id">
+										<span class="label" :style="labelStyle(label)">{{ label.title }}</span>
+										<span v-if="label.stackId != null"> {{ stackById(label.stackId)?.title }}</span>
+									</label>
 								</div>
 
 								<h3>{{ t('deck', 'Filter by assigned user') }}</h3>
@@ -434,7 +437,12 @@ export default {
 			return this.filter.tags.length !== 0 || this.filter.users.length !== 0 || this.filter.due !== '' || this.filter.completed !== 'both'
 		},
 		labelsSorted() {
-			return [...this.board.labels].sort((a, b) => (a.title < b.title) ? -1 : 1)
+			return this.board.labels
+				.filter(label => label.stackId == null || this.stackById(label.stackId))
+				.sort((a, b) => a.title.localeCompare(b.title))
+		},
+		stackById() {
+			return useStackStore().stackById
 		},
 		presentUsers() {
 			if (!this.board) return []
@@ -673,6 +681,11 @@ export default {
 	}
 
 	@media (max-width: $breakpoint-small-mobile) {
+		// Reserve space for every row so the board starts below the wrapped controls.
+		.controls {
+			flex-shrink: 0;
+		}
+
 		// Own row below the buttons, spanning the full header. The negative margin cancels
 		// the padding .controls reserves for the navigation toggle, which only occupies the
 		// first row; the oversized basis keeps the search alone on its line, so it is safe.

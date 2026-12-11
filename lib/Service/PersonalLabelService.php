@@ -15,6 +15,7 @@ use OCA\Deck\Db\Label;
 use OCA\Deck\Db\LabelMapper;
 use OCA\Deck\Db\PersonalLabel;
 use OCA\Deck\Db\PersonalLabelMapper;
+use OCA\Deck\Db\StackMapper;
 use OCA\Deck\Exceptions\ConflictException;
 use OCA\Deck\NoPermissionException;
 use OCA\Deck\StatusException;
@@ -34,6 +35,7 @@ class PersonalLabelService {
 		private ChangeHelper $changeHelper,
 		private IDBConnection $connection,
 		private ?string $userId,
+		private StackMapper $stackMapper,
 	) {
 	}
 
@@ -58,6 +60,7 @@ class PersonalLabelService {
 			'canManage' => !$board->getArchived() && $this->permissionService->getPermissions($boardId)[Acl::PERMISSION_MANAGE],
 			'labels' => $labels,
 			'links' => $links,
+			'stacks' => $this->stackMapper->findAll($boardId),
 		];
 	}
 

@@ -50,8 +50,8 @@ class LabelApiController extends ApiController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[CORS]
-	public function create(string $title, string $color): DataResponse {
-		$label = $this->labelService->create($title, $color, $this->request->getParam('boardId'));
+	public function create(string $title, string $color, ?int $stackId = null): DataResponse {
+		$label = $this->labelService->create($title, $color, $this->request->getParam('boardId'), $stackId);
 		return new DataResponse($label, HTTP::STATUS_OK);
 	}
 

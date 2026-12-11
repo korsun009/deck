@@ -379,9 +379,10 @@ export default {
 				return false
 			}
 			await this.updateCardDatesInStore({
-				...card,
+				id: card.id,
 				startdate: start.toISOString(),
 				duedate: end.toISOString(),
+				allowCompleted: true,
 			})
 			return true
 		},

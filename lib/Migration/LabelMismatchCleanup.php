@@ -30,7 +30,9 @@ class LabelMismatchCleanup implements IRepairStep {
 			->innerJoin('al', 'deck_cards', 'c', 'c.id = al.card_id')
 			->innerJoin('c', 'deck_stacks', 's', 'c.stack_id = s.id')
 			->innerJoin('al', 'deck_labels', 'l', 'l.id = al.label_id')
-			->where($qb->expr()->neq('l.board_id', 's.board_id'));
+			->leftJoin('l', 'deck_label_scopes', 'ls', 'l.id = ls.label_id')
+			->where($qb->expr()->neq('l.board_id', 's.board_id'))
+			->andWhere($qb->expr()->isNull('ls.label_id'));
 
 		$labels = $qb->executeQUery()->fetchAll();
 		if (count($labels) === 0) {
@@ -42,11 +44,13 @@ class LabelMismatchCleanup implements IRepairStep {
 		foreach ($labels as $label) {
 			// Select existing label on the correct board
 			$qb = $this->db->getQueryBuilder();
-			$qb->select('id')
-				->from('deck_labels')
-				->where($qb->expr()->eq('title', $qb->createNamedParameter($label['title'])))
-				->andWhere($qb->expr()->eq('color', $qb->createNamedParameter($label['color'])))
-				->andWhere($qb->expr()->eq('board_id', $qb->createNamedParameter($label['actual_board_id'])));
+			$qb->select('l.id')
+				->from('deck_labels', 'l')
+				->leftJoin('l', 'deck_label_scopes', 'ls', 'l.id = ls.label_id')
+				->where($qb->expr()->eq('l.title', $qb->createNamedParameter($label['title'])))
+				->andWhere($qb->expr()->eq('l.color', $qb->createNamedParameter($label['color'])))
+				->andWhere($qb->expr()->eq('l.board_id', $qb->createNamedParameter($label['actual_board_id'])))
+				->andWhere($qb->expr()->isNull('ls.label_id'));
 			$result = $qb->executeQuery();
 			$newLabel = $result->fetchOne();
 			$result->closeCursor();

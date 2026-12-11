@@ -17,11 +17,19 @@
 				<p v-if="section.id === 'personal'">
 					{{ t('deck', 'Choose personal tags when tagging cards or add them to a board here.') }}
 				</p>
-				<label v-else class="label-hub__board-picker">
+				<label v-else-if="section.id === 'board'" class="label-hub__board-picker">
 					{{ t('deck', 'Board') }}
 					<select v-model="selectedBoardId" :disabled="saving || boards.length === 0" @change="changeBoard">
 						<option v-for="board in boards" :key="board.id" :value="board.id">
 							{{ board.title }}
+						</option>
+					</select>
+				</label>
+				<label v-else-if="stacks.length" class="label-hub__board-picker">
+					{{ t('deck', 'List') }}
+					<select v-model="selectedStackId" :disabled="saving || loadingBoard" @change="resetForm">
+						<option v-for="stack in stacks" :key="stack.id" :value="stack.id">
+							{{ stack.title }}
 						</option>
 					</select>
 				</label>
@@ -82,6 +90,9 @@
 				<p v-if="pendingDelete.scope === 'personal'">
 					{{ t('deck', 'Delete the personal tag {tag}? Existing board tags and card assignments are kept.', { tag: pendingDelete.label.title }) }}
 				</p>
+				<p v-else-if="pendingDelete.scope === 'stack'">
+					{{ t('deck', 'Delete {tag} from this list and its cards?', { tag: pendingDelete.label.title }) }}
+				</p>
 				<p v-else>
 					{{ t('deck', 'Delete {tag} from this board and its cards?', { tag: pendingDelete.label.title }) }}
 				</p>
@@ -121,6 +132,7 @@ export default {
 	data() {
 		return {
 			selectedBoardId: this.boardId,
+			selectedStackId: null,
 			boardDetails: null,
 			loadingBoard: false,
 			loadingPersonal: true,
@@ -144,8 +156,12 @@ export default {
 		linkedPersonalIds() {
 			return Object.values(this.boardDetails?.links ?? {})
 		},
+		stacks() {
+			return [...(this.boardDetails?.stacks ?? [])].sort((a, b) => a.order - b.order)
+		},
 		sections() {
 			const sortLabels = (labels) => [...labels].sort((a, b) => a.title.localeCompare(b.title))
+			const labels = this.boardDetails?.labels ?? []
 			return [
 				{
 					id: 'personal',
@@ -159,9 +175,17 @@ export default {
 					id: 'board',
 					title: t('deck', 'Board tags'),
 					emptyText: t('deck', 'No tags on this board.'),
-					labels: sortLabels(this.boardDetails?.labels ?? []),
+					labels: sortLabels(labels.filter(label => label.stackId == null)),
 					loading: this.loadingBoard,
 					canManage: this.boardDetails?.canManage,
+				},
+				{
+					id: 'stack',
+					title: t('deck', 'List tags'),
+					emptyText: this.stacks.length ? t('deck', 'No tags in this list.') : t('deck', 'Create a list to add list tags.'),
+					labels: sortLabels(labels.filter(label => label.stackId === this.selectedStackId)),
+					loading: this.loadingBoard,
+					canManage: this.boardDetails?.canManage && this.selectedStackId !== null,
 				},
 			]
 		},
@@ -189,7 +213,10 @@ export default {
 			const boardId = this.selectedBoardId
 			try {
 				const details = await labelApi.board(boardId)
-				if (boardId === this.selectedBoardId) this.boardDetails = details
+				if (boardId === this.selectedBoardId) {
+					this.boardDetails = details
+					if (!this.stacks.some(stack => stack.id === this.selectedStackId)) this.selectedStackId = this.stacks[0]?.id ?? null
+				}
 			} catch {
 				if (boardId === this.selectedBoardId) this.error = t('deck', 'Could not load board tags.')
 			} finally {
@@ -198,6 +225,7 @@ export default {
 		},
 		changeBoard() {
 			this.boardDetails = null
+			this.selectedStackId = null
 			this.error = ''
 			this.resetForm()
 			this.loadBoard()
@@ -222,7 +250,7 @@ export default {
 				if (personal) {
 					await (label.id === null ? labelApi.createPersonal(label) : labelApi.updatePersonal(label))
 				} else if (label.id === null) {
-					await boardApi.createLabel({ ...label, boardId: this.selectedBoardId })
+					await boardApi.createLabel({ ...label, boardId: this.selectedBoardId, stackId: scope === 'stack' ? this.selectedStackId : null })
 				} else {
 					await boardApi.updateLabel(label)
 				}

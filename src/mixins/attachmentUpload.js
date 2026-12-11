@@ -8,8 +8,10 @@ import { formatFileSize } from '@nextcloud/files'
 import PQueue from 'p-queue'
 import { mapActions } from 'pinia'
 import { useAttachmentStore } from '../stores/attachment.js'
+import { useBoardStore } from '../stores/board.js'
 
 const queue = new PQueue({ concurrency: 2 })
+let nextUploadId = 0
 
 export default {
 	data() {
@@ -24,38 +26,43 @@ export default {
 					t('deck', 'Failed to upload {name}', { name: file.name }) + ' - '
 						+ t('deck', 'Maximum file size of {size} exceeded', { size: formatFileSize(this.maxUploadSize) }),
 				)
-				event.target.value = ''
 				return
 			}
 
-			this.uploadQueue[file.name] = {
+			const uploadId = nextUploadId++
+			const cardId = this.cardId
+			const boardId = useBoardStore().currentBoard?.id
+			this.uploadQueue[uploadId] = {
 				progress: 0,
 				name: file.name,
 			}
 			const bodyFormData = new FormData()
-			bodyFormData.append('cardId', this.cardId)
+			bodyFormData.append('cardId', cardId)
 			bodyFormData.append('type', type)
 			bodyFormData.append('file', file)
 			await queue.add(async () => {
 				try {
 					await this.createAttachment({
-						cardId: this.cardId,
+						cardId,
+						boardId,
 						formData: bodyFormData,
 						onUploadProgress: (e) => {
 							const percentCompleted = Math.round((e.loaded * 100) / e.total)
 							console.debug(percentCompleted)
-							this.uploadQueue[file.name].progress = percentCompleted
+							this.uploadQueue[uploadId].progress = percentCompleted
 						},
 					})
 				} catch (err) {
-					if (err.response.data.status === 409) {
-						this.overwriteAttachment = err.response.data.data
+					const data = err.response?.data
+					if (data?.status === 409) {
+						this.overwriteAttachment = data.data
 						this.modalShow = true
 					} else {
-						showError(err.response.data ? err.response.data.message : 'Failed to upload file')
+						showError(data?.message ?? t('deck', 'Failed to upload {name}', { name: file.name }))
 					}
+				} finally {
+					delete this.uploadQueue[uploadId]
 				}
-				delete this.uploadQueue[file.name]
 			})
 
 		},

@@ -639,16 +639,8 @@ class BoardService {
 				$acl->getPermissionManage());
 		}
 
-		$labels = $this->labelMapper->findAll($id);
-		foreach ($labels as $label) {
-			$newLabel = new Label();
-			$newLabel->setTitle($label->getTitle());
-			$newLabel->setColor($label->getColor());
-			$newLabel->setBoardId($newBoard->getId());
-			$this->labelMapper->insert($newLabel);
-		}
-
 		$stacks = $this->stackMapper->findAll($id);
+		$newStacks = [];
 		foreach ($stacks as $stack) {
 			$newStack = new Stack();
 			$newStack->setTitle($stack->getTitle());
@@ -658,11 +650,27 @@ class BoardService {
 				$newStack->setOrder($stack->getOrder());
 			}
 			$newStack->setBoardId($newBoard->getId());
-			$this->stackMapper->insert($newStack);
+			$newStacks[$stack->getId()] = $this->stackMapper->insert($newStack);
 		}
 
-		if ($withCards) {
-			$this->cloneCards($board, $newBoard, $withAssignments, $withLabels, $withDueDate, $moveCardsToLeftStack, $restoreArchivedCards);
+		$newLabels = [];
+		foreach ($this->labelMapper->findAll($id) as $label) {
+			$sourceStackId = $label->getStackId();
+			if ($sourceStackId !== null && !isset($newStacks[$sourceStackId])) {
+				continue;
+			}
+			$newLabel = new Label();
+			$newLabel->setTitle($label->getTitle());
+			$newLabel->setColor($label->getColor());
+			$newLabel->setBoardId($newBoard->getId());
+			if ($sourceStackId !== null) {
+				$newLabel->setStackId($newStacks[$sourceStackId]->getId());
+			}
+			$newLabels[$label->getId()] = $this->labelMapper->insert($newLabel);
+		}
+
+		if ($withCards && $newStacks !== []) {
+			$this->cloneCards($newStacks, $withLabels ? $newLabels : [], $withAssignments, $withDueDate, $moveCardsToLeftStack, $restoreArchivedCards);
 		}
 
 		return $this->find($newBoard->getId());
@@ -764,27 +772,20 @@ class BoardService {
 		return $boards;
 	}
 
-	private function cloneCards(Board $board, Board $newBoard, bool $withAssignments = false, bool $withLabels = false, bool $withDueDate = false, bool $moveCardsToLeftStack = false, bool $restoreArchivedCards = false): void {
-		$stacks = $this->stackMapper->findAll($board->getId());
-		$newStacks = $this->stackMapper->findAll($newBoard->getId());
-
-		$stackSorter = function (Stack $a, Stack $b) {
-			return $a->getOrder() - $b->getOrder();
-		};
-		usort($stacks, $stackSorter);
-		usort($newStacks, $stackSorter);
-
-		$stackIds = array_map(fn (Stack $stack) => $stack->getId(), $stacks);
+	/** @param array<int, Stack> $newStacks @param array<int, Label> $newLabels */
+	private function cloneCards(array $newStacks, array $newLabels, bool $withAssignments, bool $withDueDate, bool $moveCardsToLeftStack, bool $restoreArchivedCards): void {
+		uasort($newStacks, fn (Stack $a, Stack $b) => $a->getOrder() <=> $b->getOrder());
+		$leftStack = reset($newStacks);
+		$stackIds = array_keys($newStacks);
 		$activeCardsByStack = $this->cardMapper->findAllForStacks($stackIds);
 		$archivedCardsByStack = $this->cardMapper->findAllArchivedForStacks($stackIds);
 
-		$i = 0;
-		foreach ($stacks as $stack) {
+		foreach ($newStacks as $sourceStackId => $newStack) {
 			/** @var Card[] $cards */
-			$cards = array_merge($activeCardsByStack[$stack->getId()] ?? [], $archivedCardsByStack[$stack->getId()] ?? []);
+			$cards = array_merge($activeCardsByStack[$sourceStackId] ?? [], $archivedCardsByStack[$sourceStackId] ?? []);
 
 			foreach ($cards as $card) {
-				$targetStackId = $moveCardsToLeftStack ? $newStacks[0]->getId() : $newStacks[$i]->getId();
+				$targetStackId = ($moveCardsToLeftStack ? $leftStack : $newStack)->getId();
 
 				// Create a cloned card.
 				// Done with setters as only fields set via setters get written to db
@@ -803,18 +804,11 @@ class BoardService {
 				$newCard = $this->cardMapper->insert($newCard);
 
 				// Copy labels.
-				if ($withLabels) {
-					$labels = $this->labelMapper->findAssignedLabelsForCard($card->getId());
-					$newLabels = $this->labelMapper->findAll($newBoard->getId());
-					$newLabelTitles = [];
-					foreach ($newLabels as $label) {
-						$newLabelTitles[$label->getTitle()] = $label;
-					}
-
-					foreach ($labels as $label) {
-						$newLabelId = $newLabelTitles[$label->getTitle()]?->getId() ?? null;
-						if ($newLabelId) {
-							$this->cardMapper->assignLabel($newCard->getId(), $newLabelId);
+				if ($newLabels !== []) {
+					foreach ($this->labelMapper->findAssignedLabelsForCard($card->getId()) as $label) {
+						$newLabel = $newLabels[$label->getId()] ?? null;
+						if ($newLabel && ($newLabel->getStackId() === null || $newLabel->getStackId() === $targetStackId)) {
+							$this->cardMapper->assignLabel($newCard->getId(), $newLabel->getId());
 						}
 					}
 				}
@@ -835,8 +829,6 @@ class BoardService {
 				$this->changeHelper->cardChanged($card->getId(), false);
 				$this->eventDispatcher->dispatchTyped(new CardCreatedEvent($card));
 			}
-
-			$i++;
 		}
 	}
 

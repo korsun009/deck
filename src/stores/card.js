@@ -5,6 +5,7 @@
 
 import { defineStore } from 'pinia'
 import { CardApi } from '../services/CardApi.js'
+import { labelAppliesToStack } from '../helpers/labelScope.js'
 import moment from 'moment'
 import { useStackStore } from './stack.js'
 import { useTrashbinStore } from './trashbin.js'
@@ -322,6 +323,10 @@ export const useCardStore = defineStore('card', {
 			const stack = useStackStore().stackById(card.stackId)
 			const cards = await apiClient.reorderCard(card, stack.boardId)
 			this.updateCardsReorder(Object.values(cards))
+			const movedCard = this.cardById(card.id)
+			if (movedCard?.labels) {
+				movedCard.labels = movedCard.labels.filter(label => labelAppliesToStack(label, movedCard.stackId))
+			}
 		},
 		async archiveUnarchiveCard(card) {
 			let call = 'archiveCard'
@@ -383,25 +388,19 @@ export const useCardStore = defineStore('card', {
 			this.updateCardProperty({ property: 'dependentCards', card: updatedCard })
 		},
 		async updateCardDesc(card) {
-			const stack = useStackStore().stackById(card.stackId)
-			const updatedCard = await apiClient.updateCard(card, stack.boardId)
+			const updatedCard = await apiClient.updateDescription(card)
 			this.updateCardProperty({ property: 'description', card: updatedCard })
 		},
-		async updateCardDue(card) {
-			const stack = useStackStore().stackById(card.stackId)
-			const updatedCard = await apiClient.updateCard(card, stack.boardId)
-			this.updateCardProperty({ property: 'duedate', card: updatedCard })
+		updateCardDue({ id, duedate }) {
+			return this.updateCardDates({ id, duedate })
 		},
-		async updateCardStartDate(card) {
-			const stack = useStackStore().stackById(card.stackId)
-			const updatedCard = await apiClient.updateCard(card, stack.boardId)
-			this.updateCardProperty({ property: 'startdate', card: updatedCard })
+		updateCardStartDate({ id, startdate }) {
+			return this.updateCardDates({ id, startdate })
 		},
 		async updateCardDates(card) {
-			const stack = useStackStore().stackById(card.stackId)
-			const updatedCard = await apiClient.updateCard(card, stack.boardId)
-			this.updateCardProperty({ property: 'duedate', card: updatedCard })
-			this.updateCardProperty({ property: 'startdate', card: updatedCard })
+			const updatedCard = await apiClient.rescheduleCard(card)
+			if (card.duedate !== undefined) this.updateCardProperty({ property: 'duedate', card: updatedCard })
+			if (card.startdate !== undefined) this.updateCardProperty({ property: 'startdate', card: updatedCard })
 		},
 		async updateCardColor(card) {
 			const stack = useStackStore().stackById(card.stackId)

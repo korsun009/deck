@@ -45,5 +45,8 @@ export function labelErrorMessage(error) {
 	if (message === 'title must be unique') {
 		return t('deck', 'A tag with this name already exists on this board.')
 	}
+	if (message === 'list-label-title') {
+		return t('deck', 'A tag with this name already exists in this list.')
+	}
 	return t('deck', 'Could not save tag changes.')
 }

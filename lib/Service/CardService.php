@@ -16,6 +16,7 @@ use OCA\Deck\Db\BoardMapper;
 use OCA\Deck\Db\Card;
 use OCA\Deck\Db\CardMapper;
 use OCA\Deck\Db\ChangeHelper;
+use OCA\Deck\Db\Label;
 use OCA\Deck\Db\LabelMapper;
 use OCA\Deck\Db\StackMapper;
 use OCA\Deck\Event\CardCreatedEvent;
@@ -182,15 +183,15 @@ class CardService {
 		return $this->cardMapper->findCalendarEntries($boardId, includeArchived: $includeArchived);
 	}
 
-	public function reschedule(int $id, ?string $start, ?string $due): Card {
+	public function reschedule(int $id, ?string $start, ?string $due, bool $updateStart = true, bool $updateDue = true, bool $allowCompleted = false): Card {
 		$this->permissionService->checkPermission($this->cardMapper, $id, Acl::PERMISSION_EDIT);
 		$card = $this->cardMapper->find($id);
-		if ($card->getDone() || $card->getArchived() || $card->getDeletedAt() || $this->boardService->isArchived($this->cardMapper, $id)) {
+		if ((!$allowCompleted && $card->getDone()) || $card->getArchived() || $card->getDeletedAt() || $this->boardService->isArchived($this->cardMapper, $id)) {
 			throw new BadRequestException('Only open cards on active boards can be rescheduled.');
 		}
 
-		$startDate = $this->parseScheduleDate($start);
-		$dueDate = $this->parseScheduleDate($due);
+		$startDate = $updateStart ? $this->parseScheduleDate($start) : $card->getStartdate();
+		$dueDate = $updateDue ? $this->parseScheduleDate($due) : $card->getDuedate();
 		if ($startDate !== null && $dueDate !== null && $startDate > $dueDate) {
 			throw new BadRequestException('The due date must not be before the start date.');
 		}
@@ -385,14 +386,17 @@ class CardService {
 			$board = $this->boardService->find($this->cardMapper->findBoardId($card->getId()));
 			$boardLabels = $board->getLabels() ?? [];
 			foreach ($card->getLabels() as $cardLabel) {
+				if ($cardLabel->getStackId() !== null) {
+					continue;
+				}
 				$this->removeLabel($card->getId(), $cardLabel->getId());
 				$label = $this->labelMapper->find($cardLabel->getId());
-				$filteredLabels = array_values(array_filter($boardLabels, fn ($item) => $item->getTitle() === $label->getTitle()));
+				$filteredLabels = array_values(array_filter($boardLabels, fn (Label $item) => $item->getStackId() === null && $item->getTitle() === $label->getTitle()));
 				// clone labels that are assigned to card but don't exist in new board
 				if (empty($filteredLabels)) {
 					if ($this->permissionService->getPermissions($boardId)[Acl::PERMISSION_MANAGE] === true) {
 						$newLabel = $this->labelService->create($label->getTitle(), $label->getColor(), $board->getId());
-						$boardLabels[] = $label;
+						$boardLabels[] = $newLabel;
 						$this->assignLabel($card->getId(), $newLabel->getId());
 					}
 				} else {
@@ -426,6 +430,9 @@ class CardService {
 		$newCard = $this->create($originCard->getTitle(), $targetStackId, $originCard->getType(), $originCard->getOrder(), $originCard->getOwner(), color: $originCard->getColor());
 		$boardId = $this->stackMapper->findBoardId($targetStackId);
 		foreach ($this->labelMapper->findAssignedLabelsForCard($id) as $label) {
+			if ($label->getStackId() !== null && $label->getStackId() !== $targetStackId) {
+				continue;
+			}
 			if ($boardId !== $this->stackMapper->findBoardId($originCard->getStackId())) {
 				try {
 					$label = $this->labelService->cloneLabelIfNotExists($label->getId(), $boardId);
@@ -758,15 +765,32 @@ class CardService {
 			throw new StatusException('Operation not allowed. This card is archived.');
 		}
 		$label = $this->labelMapper->find($labelId);
-		if ($label->getBoardId() !== $this->cardMapper->findBoardId($card->getId())) {
-			throw new StatusException('Operation not allowed. Label does not exist.');
-		}
+		$this->requireLabelScope($label, $this->cardMapper->findBoardId($cardId), $card->getStackId());
 		$this->cardMapper->assignLabel($cardId, $labelId);
 		$this->changeHelper->cardChanged($cardId);
 		$this->activityManager->triggerEvent(ActivityManager::DECK_OBJECT_CARD, $card, ActivityManager::SUBJECT_LABEL_ASSIGN, ['label' => $label]);
 
 		$this->eventDispatcher->dispatchTyped(new CardUpdatedEvent($card));
 		return $card;
+	}
+
+	/** @param list<int> $labelIds */
+	public function validateLabelsForNewCard(int $stackId, array $labelIds): void {
+		if ($labelIds === []) {
+			return;
+		}
+		$this->permissionService->checkPermission($this->stackMapper, $stackId, Acl::PERMISSION_EDIT);
+		$boardId = $this->stackMapper->findBoardId($stackId);
+		foreach ($labelIds as $labelId) {
+			$label = $this->labelService->find($labelId);
+			$this->requireLabelScope($label, $boardId, $stackId);
+		}
+	}
+
+	private function requireLabelScope(Label $label, ?int $boardId, int $stackId): void {
+		if ($label->getBoardId() !== $boardId || ($label->getStackId() !== null && $label->getStackId() !== $stackId)) {
+			throw new StatusException('Operation not allowed. Label does not exist.');
+		}
 	}
 
 	/**

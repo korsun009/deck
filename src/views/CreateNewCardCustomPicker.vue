@@ -57,6 +57,7 @@
 
 			<TagSelector :card="card"
 				:labels="labels"
+				:stack-id="selectedStack?.id ?? null"
 				:board-id="selectedBoard?.permissions?.PERMISSION_MANAGE && !selectedBoard.archived ? selectedBoard.id : null"
 				:disabled="loading || !selectedBoard"
 				@select="onSelectLabel"
@@ -148,6 +149,7 @@ import CardPlusOutline from 'vue-material-design-icons/CardPlusOutline.vue'
 import FormatColumnsIcon from 'vue-material-design-icons/FormatColumns.vue'
 import DeckIcon from '../components/icons/DeckIcon.vue'
 import { showError } from '../helpers/errors.js'
+import { labelAppliesToStack } from '../helpers/labelScope.js'
 import { useSettingsStore } from '../stores/settings.js'
 
 const cardApi = new CardApi()
@@ -231,6 +233,11 @@ export default {
 				...this.boardAcl.filter((acl) => acl.type === 1 && typeof acl.participant === 'object').map((group) => ({ ...group.participant, type: 1 })),
 				...this.boardAcl.filter((acl) => acl.type === 7 && typeof acl.participant === 'object').map((circle) => ({ ...circle.participant, type: 7 })),
 			]
+		},
+	},
+	watch: {
+		selectedStack(stack) {
+			this.card.labels = this.card.labels.filter(label => labelAppliesToStack(label, stack?.id ?? null))
 		},
 	},
 	async beforeMount() {
@@ -365,6 +372,8 @@ export default {
 		async onSelectBoard(board) {
 			localStorage.setItem('deck.selectedBoardId', board.id)
 			this.selectedStack = ''
+			this.labels = []
+			this.card.labels = []
 			await this.fetchBoardDetails(board)
 		},
 		onSelectStack(stack) {

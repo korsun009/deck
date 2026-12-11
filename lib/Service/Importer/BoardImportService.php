@@ -124,8 +124,8 @@ class BoardImportService {
 				$this->setData($board);
 				$this->importBoard();
 				$this->importAcl();
-				$this->importLabels();
 				$this->importStacks();
+				$this->importLabels();
 				$this->importCards();
 				$this->getImportSystem()->importAttachments();
 				$this->assignCardsToLabels();

@@ -16,6 +16,7 @@ use OCA\Deck\Db\Label;
 use OCA\Deck\Db\LabelMapper;
 use OCA\Deck\Db\PersonalLabel;
 use OCA\Deck\Db\PersonalLabelMapper;
+use OCA\Deck\Db\StackMapper;
 use OCA\Deck\NoPermissionException;
 use OCA\Deck\Validators\LabelServiceValidator;
 use OCP\IDBConnection;
@@ -48,6 +49,7 @@ class PersonalLabelServiceTest extends TestCase {
 			$this->changes,
 			$this->connection,
 			'owner',
+			$this->createMock(StackMapper::class),
 		);
 	}
 

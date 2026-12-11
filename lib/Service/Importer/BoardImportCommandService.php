@@ -208,10 +208,10 @@ class BoardImportCommandService extends BoardImportService {
 				$this->importBoard();
 				$this->getOutput()->writeln('Assign users to board...');
 				$this->importAcl();
-				$this->getOutput()->writeln('Importing labels...');
-				$this->importLabels();
 				$this->getOutput()->writeln('Importing stacks...');
 				$this->importStacks();
+				$this->getOutput()->writeln('Importing labels...');
+				$this->importLabels();
 				$this->getOutput()->writeln('Importing cards...');
 				$this->importCards();
 				$this->getOutput()->writeln('Assign cards to labels...');

@@ -7,7 +7,7 @@
 	<NcAppSidebar v-if="boardStore.currentBoard && currentCard"
 		ref="cardSidebar"
 		:name-editable="canRename && isEditingTitle"
-		:active="tabId"
+		:active="activeTabId"
 		:name="displayTitle"
 		:subtitle="subtitleTooltip"
 		@update:name="(value) => titleEditing = value"
@@ -16,6 +16,7 @@
 		@dismiss-editing="titleEditing = currentCard.title"
 		@submit-name="handleSubmitTitle"
 		@opened="focusHeader"
+		@paste="handleAttachmentPaste"
 		@close="closeSidebar">
 		<template #subname>
 			<span>{{ subtitle }}</span>
@@ -56,7 +57,7 @@
 			<template #icon>
 				<AttachmentIcon :size="20" />
 			</template>
-			<CardSidebarTabAttachments :card="currentCard" />
+			<CardSidebarTabAttachments ref="attachments" :card="currentCard" />
 		</NcAppSidebarTab>
 
 		<NcAppSidebarTab id="comments"
@@ -141,6 +142,7 @@ const hasActivity = ref(capabilities && capabilities.activity)
 const activeTabId = ref(tabId || 'details')
 
 const cardSidebar = useTemplateRef('cardSidebar')
+const attachments = useTemplateRef('attachments')
 
 const currentCard = computed(() => cardStore.cardById(id))
 const canRename = computed(() => boardStore.canEdit && !boardStore.currentBoard?.archived && !currentCard.value?.archived)
@@ -212,6 +214,21 @@ watch(() => currentCard.value?.title, (newTitle) => {
 watch(() => currentCard.value?.id, () => {
 	focusHeader()
 })
+
+watch(() => tabId, (value) => {
+	activeTabId.value = value || 'details'
+})
+
+/**
+ * @param {ClipboardEvent} event
+ */
+function handleAttachmentPaste(event) {
+	const target = event.target
+	if (activeTabId.value === 'attachments' && target instanceof Element
+		&& target.closest('#tab-attachments, [role="tab"][aria-controls="tab-attachments"]')) {
+		attachments.value?.handlePaste(event)
+	}
+}
 
 /**
  *

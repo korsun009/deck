@@ -26,10 +26,13 @@ declare(strict_types=1);
 
 namespace OCA\Deck\Service;
 
+use OCA\Deck\BadRequestException;
 use OCA\Deck\Db\Board;
 use OCA\Deck\Db\ChangeHelper;
 use OCA\Deck\Db\Label;
 use OCA\Deck\Db\LabelMapper;
+use OCA\Deck\Db\Stack;
+use OCA\Deck\Db\StackMapper;
 use OCA\Deck\Validators\LabelServiceValidator;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
@@ -47,6 +50,7 @@ class LabelServiceTest extends TestCase {
 	/** @var ChangeHelper|\PHPUnit\Framework\MockObject\MockObject */
 	private ChangeHelper&MockObject $changeHelper;
 	private LabelServiceValidator&MockObject $labelServiceValidator;
+	private StackMapper&MockObject $stackMapper;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -57,6 +61,7 @@ class LabelServiceTest extends TestCase {
 		$this->boardService = $this->createMock(BoardService::class);
 		$this->changeHelper = $this->createMock(ChangeHelper::class);
 		$this->labelServiceValidator = $this->createMock(LabelServiceValidator::class);
+		$this->stackMapper = $this->createMock(StackMapper::class);
 
 		$this->labelService = new LabelService(
 			$this->labelMapper,
@@ -64,6 +69,7 @@ class LabelServiceTest extends TestCase {
 			$this->boardService,
 			$this->changeHelper,
 			$this->labelServiceValidator,
+			$this->stackMapper,
 		);
 	}
 
@@ -86,6 +92,29 @@ class LabelServiceTest extends TestCase {
 		$this->assertEquals($b->getTitle(), 'Label title');
 		$this->assertEquals($b->getBoardId(), 123);
 		$this->assertEquals($b->getColor(), '00ff00');
+	}
+
+	public function testCreateListLabelUsesListScopeForDuplicateCheck(): void {
+		$stack = new Stack();
+		$stack->setBoardId(123);
+		$this->stackMapper->expects(self::once())->method('find')->with(10)->willReturn($stack);
+		$this->labelMapper->expects(self::once())->method('existsByBoardIdAndTitle')->with(123, 'Release', null, 10)->willReturn(false);
+		$this->labelMapper->expects(self::once())->method('insert')->willReturnArgument(0);
+
+		$label = $this->labelService->create('Release', '00ff00', 123, 10);
+
+		self::assertSame(10, $label->getStackId());
+		self::assertSame(10, $label->jsonSerialize()['stackId']);
+	}
+
+	public function testCreateListLabelRejectsListOnDifferentBoard(): void {
+		$stack = new Stack();
+		$stack->setBoardId(456);
+		$this->stackMapper->expects(self::once())->method('find')->with(10)->willReturn($stack);
+		$this->labelMapper->expects(self::never())->method('insert');
+
+		$this->expectException(BadRequestException::class);
+		$this->labelService->create('Release', '00ff00', 123, 10);
 	}
 
 	public function testUpdate() {

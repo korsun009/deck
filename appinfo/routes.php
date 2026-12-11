@@ -53,6 +53,7 @@ return [
 		['name' => 'card#rename', 'url' => '/cards/{cardId}/rename', 'verb' => 'PUT'],
 		['name' => 'card#reorder', 'url' => '/cards/{cardId}/reorder', 'verb' => 'PUT'],
 		['name' => 'card#schedule', 'url' => '/cards/{cardId}/schedule', 'verb' => 'PUT'],
+		['name' => 'card#description', 'url' => '/cards/{cardId}/description', 'verb' => 'PUT'],
 		['name' => 'card#archive', 'url' => '/cards/{cardId}/archive', 'verb' => 'PUT'],
 		['name' => 'card#unarchive', 'url' => '/cards/{cardId}/unarchive', 'verb' => 'PUT'],
 		['name' => 'card#done', 'url' => '/cards/{cardId}/done', 'verb' => 'PUT'],

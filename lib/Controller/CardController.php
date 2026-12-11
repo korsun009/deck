@@ -33,8 +33,21 @@ class CardController extends Controller {
 	}
 
 	#[NoAdminRequired]
-	public function schedule(int $cardId, ?string $startDate, ?string $duedate): Card {
-		return $this->cardService->reschedule($cardId, $startDate, $duedate);
+	public function schedule(int $cardId, ?string $startDate = null, ?string $duedate = null, bool $allowCompleted = false): Card {
+		$params = $this->request->getParams();
+		return $this->cardService->reschedule(
+			$cardId,
+			$startDate,
+			$duedate,
+			updateStart: array_key_exists('startDate', $params),
+			updateDue: array_key_exists('duedate', $params),
+			allowCompleted: $allowCompleted,
+		);
+	}
+
+	#[NoAdminRequired]
+	public function description(int $cardId, string $description): Card {
+		return $this->cardService->updateDescription($cardId, $description);
 	}
 
 	/**
@@ -52,6 +65,7 @@ class CardController extends Controller {
 
 	#[NoAdminRequired]
 	public function create(string $title, int $stackId, string $type = 'plain', int $order = 999, string $description = '', $duedate = null, $startdate = null, array $labels = [], array $users = [], ?string $color = null): Card {
+		$this->cardService->validateLabelsForNewCard($stackId, $labels);
 		$card = $this->cardService->create($title, $stackId, $type, $order, $this->userId, $description, $duedate, $startdate, $color);
 
 		foreach ($labels as $label) {

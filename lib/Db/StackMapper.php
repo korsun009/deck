@@ -26,6 +26,7 @@ class StackMapper extends DeckMapper implements IPermissionMapper {
 		IDBConnection $db,
 		CardMapper $cardMapper,
 		ICacheFactory $cacheFactory,
+		private LabelMapper $labelMapper,
 	) {
 		parent::__construct($db, 'deck_stacks', Stack::class);
 		$this->cardMapper = $cardMapper;
@@ -177,6 +178,7 @@ class StackMapper extends DeckMapper implements IPermissionMapper {
 	public function delete(Entity $entity): Entity {
 		// delete cards on stack
 		$this->cardMapper->deleteByStack($entity->getId());
+		$this->labelMapper->deleteByStack($entity->getId());
 		unset($this->stackCache[(string)$entity->getId()]);
 		return parent::delete($entity);
 	}

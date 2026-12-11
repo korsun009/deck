@@ -13,13 +13,16 @@
 				{{ t('deck', 'Share from Files') }}
 			</NcButton>
 		</div>
+		<p v-if="allowPaste && !isReadOnly && canUploadLocalFiles" class="paste-hint">
+			{{ t('deck', 'Paste files, images or text from the clipboard. Text is attached as a .txt file.') }}
+		</p>
 		<input ref="filesAttachment"
 			type="file"
 			style="display: none;"
 			multiple
 			@change="handleUploadFile">
 		<ul class="attachment-list">
-			<li v-for="attachment in uploadQueue" :key="attachment.name" class="attachment">
+			<li v-for="(attachment, uploadId) in uploadQueue" :key="`upload-${uploadId}`" class="attachment">
 				<a class="fileicon" :style="mimetypeForAttachment()" />
 				<div class="details">
 					<a>
@@ -133,6 +136,10 @@ export default {
 			type: Boolean,
 			required: false,
 		},
+		allowPaste: {
+			type: Boolean,
+			default: false,
+		},
 	},
 	emits: ['selectAttachment', 'deleteAttachment', 'restoreAttachment'],
 	data() {
@@ -220,11 +227,38 @@ export default {
 			'unshareAttachment',
 		]),
 		handleUploadFile(event) {
-			const files = event.target.files ?? []
+			this.uploadFiles(event.target.files ?? [])
+			event.target.value = ''
+		},
+		handlePaste(event) {
+			const target = event.target
+			if (!this.allowPaste || this.isReadOnly || !this.canUploadLocalFiles || event.defaultPrevented
+				|| target.isContentEditable || target.closest('input, textarea, [role="textbox"]')) {
+				return
+			}
+
+			const data = event.clipboardData
+			if (!data) return
+
+			const files = data.files.length > 0
+				? Array.from(data.files)
+				: Array.from(data.items)
+					.filter(item => item.kind === 'file')
+					.map(item => item.getAsFile())
+					.filter(Boolean)
+			if (files.length === 0) {
+				const text = data.getData('text/plain')
+				if (text === '') return
+				files.push(new File([text], 'clipboard.txt', { type: 'text/plain;charset=utf-8' }))
+			}
+
+			event.preventDefault()
+			this.uploadFiles(files)
+		},
+		uploadFiles(files) {
 			for (const file of files) {
 				this.onLocalAttachmentSelected(file, 'file')
 			}
-			event.target.value = ''
 		},
 		uploadNewFile() {
 			this.$refs.filesAttachment.click()
@@ -280,6 +314,11 @@ export default {
 
 	.drop-upload--sidebar {
 		min-height: 100%;
+	}
+
+	.paste-hint {
+		margin-bottom: 12px;
+		color: var(--color-text-maxcontrast);
 	}
 
 	.button-group {

@@ -14,6 +14,8 @@ namespace OCA\Deck\Db;
  * @method void setColor(string $color)
  * @method int getBoardId()
  * @method void setBoardId(int $boardId)
+ * @method ?int getStackId()
+ * @method void setStackId(?int $stackId)
  * @method int getCardId()
  * @method void setCardId(int $cardId)
  * @method ?int getPersonalLabelId()
@@ -25,6 +27,7 @@ class Label extends RelationalEntity {
 	protected $title;
 	protected $color;
 	protected $boardId;
+	protected $stackId;
 	protected $cardId;
 	protected $lastModified;
 	protected $personalLabelId;
@@ -32,6 +35,8 @@ class Label extends RelationalEntity {
 	public function __construct() {
 		$this->addType('id', 'integer');
 		$this->addType('boardId', 'integer');
+		$this->addType('stackId', 'integer');
+		$this->addRelation('stackId');
 		$this->addType('cardId', 'integer');
 		$this->addType('lastModified', 'integer');
 		$this->addType('personalLabelId', 'integer');
@@ -40,6 +45,9 @@ class Label extends RelationalEntity {
 	public function jsonSerialize(): array {
 		$data = parent::jsonSerialize();
 		unset($data['personalLabelId']);
+		if ($this->getStackId() === null) {
+			unset($data['stackId']);
+		}
 		return $data;
 	}
 

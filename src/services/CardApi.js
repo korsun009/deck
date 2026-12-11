@@ -95,6 +95,20 @@ export class CardApi {
 			})
 	}
 
+	async rescheduleCard({ id, startdate, duedate, allowCompleted }) {
+		const dates = {}
+		if (startdate !== undefined) dates.startDate = startdate
+		if (duedate !== undefined) dates.duedate = duedate
+		if (allowCompleted) dates.allowCompleted = true
+		const { data } = await axios.put(generateUrl('/apps/deck/cards/{cardId}/schedule', { cardId: id }), dates)
+		return data
+	}
+
+	async updateDescription({ id, description }) {
+		const { data } = await axios.put(generateUrl('/apps/deck/cards/{cardId}/description', { cardId: id }), { description })
+		return data
+	}
+
 	reorderCard(card, boardId) {
 		return axios.put(this.ocsUrl(`/cards/${card.id}/reorder`), { ...card, boardId: boardId ?? null })
 			.then(

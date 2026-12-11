@@ -207,12 +207,17 @@ class DeckJsonService extends ABoardImportService {
 
 	public function getCardLabelAssignment(): array {
 		$cardsLabels = [];
+		$sourceBoardId = $this->getImportService()->getData()->id;
 		foreach ($this->tmpCards as $sourceCard) {
-			foreach ($sourceCard->labels as $label) {
-				$cardId = $this->cards[$sourceCard->id]->getId();
-				if ($this->getImportService()->getData()->id === $label->boardId) {
-					$labelId = $this->labels[$label->id]->getId();
-					$cardsLabels[$cardId][] = $labelId;
+			$card = $this->cards[$sourceCard->id] ?? null;
+			if ($card?->getId() === null) {
+				continue;
+			}
+			foreach ($sourceCard->labels ?? [] as $label) {
+				$importedLabel = $this->labels[$label->id] ?? null;
+				if (($label->boardId ?? $sourceBoardId) === $sourceBoardId && $importedLabel?->getId() !== null
+					&& ($importedLabel->getStackId() === null || $importedLabel->getStackId() === $card->getStackId())) {
+					$cardsLabels[$card->getId()][] = $importedLabel->getId();
 				}
 			}
 		}
@@ -239,10 +244,18 @@ class DeckJsonService extends ABoardImportService {
 	 */
 	public function getLabels(): array {
 		foreach ($this->getImportService()->getData()->labels as $label) {
+			$sourceStackId = $label->stackId ?? null;
+			$stackId = $sourceStackId === null ? null : ($this->stacks[$sourceStackId] ?? null)?->getId();
+			if ($sourceStackId !== null && $stackId === null) {
+				continue;
+			}
 			$newLabel = new Label();
 			$newLabel->setTitle($label->title);
 			$newLabel->setColor($label->color);
 			$newLabel->setBoardId($this->getImportService()->getBoard()->getId());
+			if ($stackId !== null) {
+				$newLabel->setStackId($stackId);
+			}
 			$newLabel->setLastModified($label->lastModified);
 			$this->labels[$label->id] = $newLabel;
 		}

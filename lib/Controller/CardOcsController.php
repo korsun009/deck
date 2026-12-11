@@ -54,6 +54,7 @@ class CardOcsController extends OCSController {
 		if (!$owner) {
 			$owner = $this->userId;
 		}
+		$this->cardService->validateLabelsForNewCard($stackId, $labels ?? []);
 		// An explicit order means the client wants the card at that position, so shift the surrounding cards
 		$card = $this->cardService->create($title, $stackId, $type, $order, $owner, $description, $duedate, $startdate, $color, insertAtPosition: $order !== self::DEFAULT_ORDER);
 

@@ -4,7 +4,10 @@
 -->
 
 <template>
-	<div v-if="card" class="duedate" :data-due-state="schedule.target ? schedule.state : null">
+	<div v-if="card"
+		class="duedate"
+		:data-due-state="schedule.target ? schedule.state : null"
+		:data-start-future="schedule.boundary === 'start' && schedule.target > now || undefined">
 		<transition name="zoom">
 			<div v-if="schedule.target"
 				class="due"
@@ -34,11 +37,11 @@ import CheckCircle from 'vue-material-design-icons/CheckCircle.vue'
 import { useFormatRelativeTime } from '@nextcloud/vue'
 import { getCanonicalLocale, translate as t } from '@nextcloud/l10n'
 import { useSettingsStore } from '../../../stores/settings.js'
-import { cardSchedule, formatCardDuration } from '../../../helpers/cardSchedule.js'
+import { cardSchedule, formatCardDuration, nearCardCountdown } from '../../../helpers/cardSchedule.js'
 import { createPeriod } from '../../../helpers/cardPeriod.js'
 import { computed } from 'vue'
 
-const useScheduleClock = createSharedComposable(() => useNow({ interval: 15_000 }))
+const useScheduleClock = createSharedComposable(() => useNow({ interval: 5_000 }))
 </script>
 
 <script setup>
@@ -66,8 +69,24 @@ const locale = getCanonicalLocale()
 const dateTimeFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
 const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
+const secondsFormat = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' })
 const period = computed(() => createPeriod(card ?? {}))
 const relativeDate = useFormatRelativeTime(computed(() => schedule.value.target ?? now.value))
+const relativeSchedule = computed(() => {
+	const { target, boundary } = schedule.value
+	if (!target || boundary === 'done') return relativeDate.value
+	const remaining = target - now.value
+	const duration = nearCardCountdown(target, now.value, locale)
+	if (duration) {
+		return remaining > 0
+			? t('deck', 'in {duration}', { duration })
+			: t('deck', '{duration} ago', { duration })
+	}
+	if (Math.abs(remaining) < 60_000) {
+		return secondsFormat.format(Math.trunc(remaining / 1000), 'second')
+	}
+	return relativeDate.value
+})
 const startText = computed(() => {
 	return schedule.value.start
 		? (period.value.start?.time ? dateTimeFormat : dateFormat).format(schedule.value.start)
@@ -87,14 +106,14 @@ const duration = computed(() => {
 })
 const boundaryLabel = computed(() => schedule.value.boundary === 'start' ? t('deck', 'Start date') : t('deck', 'Due date'))
 const countdown = computed(() => {
-	if (schedule.value.boundary === 'done') return relativeDate.value
+	if (schedule.value.boundary === 'done') return relativeSchedule.value
 	return schedule.value.boundary === 'start'
-		? t('deck', 'Starts {relative}', { relative: relativeDate.value })
-		: t('deck', 'Due {relative}', { relative: relativeDate.value })
+		? t('deck', 'Starts {relative}', { relative: relativeSchedule.value })
+		: t('deck', 'Due {relative}', { relative: relativeSchedule.value })
 })
 const label = computed(() => {
 	if (hasRange.value || schedule.value.boundary === 'start') return countdown.value
-	return relativeDate.value
+	return relativeSchedule.value
 })
 const tooltip = computed(() => {
 	const { boundary, target } = schedule.value
@@ -124,6 +143,13 @@ const tooltip = computed(() => {
 		min-inline-size: 0;
 		z-index: 2;
 
+		[data-start-future='true'] & {
+			box-shadow: inset 0 0 0 1px var(--color-border-maxcontrast);
+		}
+		[data-due-state='StartSoon'] & {
+			color: var(--color-warning-text);
+			box-shadow: inset 0 0 0 1px var(--color-warning-text);
+		}
 		[data-due-state='Overdue'] & {
 			color: var(--color-element-error, var(--color-error-text));
 			background-color: rgba(var(--color-error-rgb), .5);

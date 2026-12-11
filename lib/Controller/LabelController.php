@@ -23,8 +23,8 @@ class LabelController extends Controller {
 	}
 
 	#[NoAdminRequired]
-	public function create(string $title, string $color, int $boardId): Label {
-		return $this->labelService->create($title, $color, $boardId);
+	public function create(string $title, string $color, int $boardId, ?int $stackId = null): Label {
+		return $this->labelService->create($title, $color, $boardId, $stackId);
 	}
 
 	#[NoAdminRequired]

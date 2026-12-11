@@ -15,7 +15,7 @@
 			:options="labelsSorted"
 			:aria-label-combobox="t('deck', 'Assign a tag to this card…')"
 			:placeholder="t('deck', 'Select or create a tag…')"
-			:taggable="true"
+			:taggable="boardId !== null"
 			:close-on-select="false"
 			label="title"
 			track-by="id"
@@ -28,6 +28,7 @@
 					{{ scope.title }}
 				</div>
 				<span v-if="scope.personalLabelId" class="personal-tag">{{ t('deck', 'Personal tag') }}</span>
+				<span v-else-if="scope.stackId != null" class="personal-tag">{{ t('deck', 'List tag') }}</span>
 				<div v-if="scope?.isTag">
 					{{ t('deck', 'Create a new tag:') }} <div class="tag">
 						{{ scope.label }}
@@ -47,6 +48,7 @@
 import { NcSelect } from '@nextcloud/vue'
 import { showError } from '@nextcloud/dialogs'
 import { mapActions, mapState } from 'pinia'
+import { labelAppliesToStack } from '../../helpers/labelScope.js'
 import { labelApi, labelErrorMessage } from '../../services/LabelApi.js'
 import { useBoardStore } from '../../stores/board.js'
 import Color from '../../mixins/color.js'
@@ -69,6 +71,10 @@ export default {
 			type: Number,
 			default: null,
 		},
+		stackId: {
+			type: Number,
+			default: null,
+		},
 		disabled: {
 			type: Boolean,
 			default: false,
@@ -80,11 +86,14 @@ export default {
 	},
 	computed: {
 		...mapState(useBoardStore, ['personalLabels']),
+		activeStackId() {
+			return this.stackId ?? this.card.stackId ?? null
+		},
 		labelsSorted() {
 			const assignedIds = new Set(this.card.labels.map(label => label.id))
-			const available = this.labels.filter(label => !assignedIds.has(label.id))
+			const available = this.labels.filter(label => labelAppliesToStack(label, this.activeStackId) && !assignedIds.has(label.id))
 			if (this.boardId !== null) {
-				const boardNames = new Set(this.labels.map(label => label.title.toLocaleLowerCase()))
+				const boardNames = new Set(this.labels.filter(label => label.stackId == null).map(label => label.title.toLocaleLowerCase()))
 				available.push(...this.personalLabels
 					.filter(label => !boardNames.has(label.title.toLocaleLowerCase()))
 					.map(label => ({ ...label, id: 'personal-' + label.id, personalLabelId: label.id })))
@@ -92,7 +101,7 @@ export default {
 			return available.sort((a, b) => a.title.localeCompare(b.title))
 		},
 		assignedLabels() {
-			return [...this.card.labels].sort((a, b) => (a.title < b.title) ? -1 : 1)
+			return this.card.labels.filter(label => labelAppliesToStack(label, this.activeStackId)).sort((a, b) => a.title.localeCompare(b.title))
 		},
 	},
 	watch: {

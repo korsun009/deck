@@ -23,9 +23,8 @@ export const useAttachmentStore = defineStore('attachment', {
 		},
 	},
 	actions: {
-		async createAttachment({ cardId, formData, onUploadProgress }) {
+		async createAttachment({ cardId, formData, onUploadProgress, boardId }) {
 			const cardStore = useCardStore()
-			const boardId = useBoardStore().currentBoard.id
 			const attachment = await apiClient.createAttachment({ cardId, formData, onUploadProgress, boardId })
 			if (typeof this.attachments[cardId] === 'undefined') {
 				this.attachments[cardId] = [attachment]

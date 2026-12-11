@@ -714,6 +714,7 @@ class CardServiceTest extends TestCase {
 		$card = new Card();
 		$card->setArchived(false);
 		$card->setId(123);
+		$card->setStackId(10);
 		$label = new Label();
 		$label->setBoardId(1);
 		$this->cardMapper->expects($this->once())->method('find')->willReturn($card);
@@ -725,6 +726,32 @@ class CardServiceTest extends TestCase {
 			->method('find')
 			->willReturn($label);
 		$this->cardService->assignLabel(123, 999);
+	}
+
+	/** @dataProvider listLabelAssignments */
+	public function testAssignListLabel(int $labelStackId, bool $allowed): void {
+		$card = new Card();
+		$card->setId(123);
+		$card->setStackId(10);
+		$label = new Label();
+		$label->setBoardId(1);
+		$label->setStackId($labelStackId);
+		$this->cardMapper->method('find')->willReturn($card);
+		$this->cardMapper->method('findBoardId')->willReturn(1);
+		$this->labelMapper->method('find')->willReturn($label);
+		$this->cardMapper->expects($allowed ? self::once() : self::never())->method('assignLabel')->with(123, 999);
+
+		if (!$allowed) {
+			$this->expectException(StatusException::class);
+		}
+		$this->cardService->assignLabel(123, 999);
+	}
+
+	public function listLabelAssignments(): array {
+		return [
+			'same list' => [10, true],
+			'another list on the same board' => [11, false],
+		];
 	}
 
 	public function testAssignLabelArchived() {

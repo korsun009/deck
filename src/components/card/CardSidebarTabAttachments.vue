@@ -4,8 +4,10 @@
 -->
 
 <template>
-	<AttachmentList :card-id="card.id"
+	<AttachmentList ref="attachments"
+		:card-id="card.id"
 		:removable="true"
+		allow-paste
 		@delete-attachment="deleteAttachment"
 		@restore-attachment="restoreAttachment" />
 </template>
@@ -30,6 +32,9 @@ export default {
 			'deleteAttachment',
 			'restoreAttachment',
 		]),
+		handlePaste(event) {
+			this.$refs.attachments.handlePaste(event)
+		},
 	},
 }
 </script>

@@ -82,7 +82,7 @@ export const useBoardStore = defineStore('board', {
 			return boards
 		},
 		currentBoardLabels: state => {
-			return state.currentBoard ? state.currentBoard.labels : []
+			return (state.currentBoard?.labels ?? []).filter(label => label.stackId == null)
 		},
 		canEdit: state => {
 			return state.currentBoard ? state.currentBoard.permissions.PERMISSION_EDIT : false
